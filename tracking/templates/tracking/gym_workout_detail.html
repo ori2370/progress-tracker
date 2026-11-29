@@ -92,10 +92,15 @@
             </div>
 
             <div>
-                <dt>Sets recorded</dt>
+                <dt>Working sets</dt>
                 <dd>{{ recorded_set_count }}</dd>
             </div>
-
+            {% if warmup_set_count %}
+                <div>
+                    <dt>Warm-ups</dt>
+                    <dd>{{ warmup_set_count }}</dd>
+                </div>
+            {% endif %}
             {% if skipped_exercise_count %}
                 <div>
                     <dt>Skipped exercises</dt>
@@ -137,6 +142,7 @@
                     <article class="card workout-order-row"
                              data-exercise-row
                              data-inclusion="{{ exercise.inclusion }}"
+                             data-complete="{% if exercise.working_set_count >= exercise.planned_sets %}true{% else %}false{% endif %}"
                              data-order-rank="{{ exercise.position }}"
                              tabindex="0">
 
@@ -160,7 +166,10 @@
                             {% with sets=exercise.sets.all %}
                                 {% if sets %}
                                     <p class="muted">
-                                        {{ sets|length }} of {{ exercise.planned_sets }} planned sets recorded
+                                        {{ exercise.working_set_count }} of {{ exercise.planned_sets }} working sets recorded
+                                        {% if exercise.warmup_set_count %}
+                                            · {{ exercise.warmup_set_count }} warm-up{{ exercise.warmup_set_count|pluralize }}
+                                        {% endif %}
                                     </p>
 
                                     <details class="workout-set-details">
@@ -169,7 +178,13 @@
                                         <div class="recorded-set-list">
                                             {% for set in sets %}
                                                 <div class="recorded-set-line">
-                                                    <strong>Set {{ set.number }}</strong>
+                                                    <strong>
+                                                        {% if set.set_type == "warmup" %}
+                                                            Warm-up
+                                                        {% else %}
+                                                            Set {{ set.number }}
+                                                        {% endif %}
+                                                    </strong>
                                                     <span>
                                                         {% if set.duration_seconds != None %}
                                                             {{ set.duration_display }}
@@ -226,8 +241,11 @@
                         <span class="exercise-skipped-badge">Skipped</span>
                     {% elif exercise.recorded_set_count %}
                         <p class="muted">
-                            {{ exercise.recorded_set_count }}
-                            set{{ exercise.recorded_set_count|pluralize }} recorded
+                            {{ exercise.working_set_count }}
+                            working set{{ exercise.working_set_count|pluralize }}
+                            {% if exercise.warmup_set_count %}
+                                · {{ exercise.warmup_set_count }} warm-up{{ exercise.warmup_set_count|pluralize }}
+                            {% endif %}
                         </p>
 
                         <details class="workout-set-details">
@@ -236,7 +254,13 @@
                             <div class="recorded-set-list">
                                 {% for set in exercise.sets.all %}
                                     <div class="recorded-set-line">
-                                        <strong>Set {{ set.number }}</strong>
+                                        <strong>
+                                            {% if set.set_type == "warmup" %}
+                                                Warm-up
+                                            {% else %}
+                                                Set {{ set.number }}
+                                            {% endif %}
+                                        </strong>
                                         <span>
                                             {% if set.duration_seconds != None %}
                                                 {{ set.duration_display }}

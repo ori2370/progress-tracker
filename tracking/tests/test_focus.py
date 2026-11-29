@@ -206,3 +206,64 @@ class TennisFocusTests(TestCase):
         session.refresh_from_db()
 
         self.assertIsNone(session.training_focus)
+
+    def test_focus_can_be_created_without_an_end_date(self):
+        self.client.force_login(self.owner)
+
+        response = self.client.post(
+            reverse("tracking:tennis-focus-create"),
+            self.focus_data(end_date=""),
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("tracking:tennis-focus-list"),
+        )
+        focus = TennisFocus.objects.get(title="Serve placement")
+        self.assertIsNone(focus.end_date)
+
+    def test_open_ended_focus_counts_only_completed_elapsed_sessions(self):
+        self.focus.end_date = None
+        self.focus.save(update_fields=["end_date"])
+
+        for session_date in [
+            self.focus.start_date,
+            self.today,
+            self.focus.start_date - timedelta(days=1),
+            self.today + timedelta(days=1),
+        ]:
+            TennisSession.objects.create(
+                user=self.owner,
+                training_focus=self.focus,
+                date=session_date,
+                session_type="practice",
+                focus="Practice",
+            )
+
+        TennisSession.objects.create(
+            user=self.owner,
+            training_focus=self.focus,
+            date=self.today,
+            session_type="practice",
+            focus="Still playing",
+            status=TennisSession.Status.IN_PROGRESS,
+            started_at=timezone.now(),
+        )
+
+        self.client.force_login(self.owner)
+        response = self.client.get(
+            reverse("tracking:tennis-focus-list")
+        )
+        focus = next(
+            item for item in response.context["focuses"]
+            if item.pk == self.focus.pk
+        )
+
+        self.assertEqual(focus.completed_sessions, 2)
+        self.assertEqual(focus.schedule_status, "In progress")
+        self.assertIsNone(focus.days_remaining)
+        self.assertContains(response, "No end date")
+        self.assertNotContains(
+            response,
+            "Your practice period ends today.",
+        )

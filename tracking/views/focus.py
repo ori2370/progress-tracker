@@ -5,8 +5,7 @@ from django.utils import timezone
 from django.views.generic import CreateView, ListView, UpdateView
 
 from ..forms.focus import TennisFocusForm
-from ..models import TennisFocus
-
+from ..models import TennisFocus, TennisSession
 
 class OwnedTennisFocusMixin(LoginRequiredMixin):
     login_url = "/account/login/"
@@ -23,14 +22,23 @@ class TennisFocusListView(OwnedTennisFocusMixin, ListView):
     def get_queryset(self):
         today = timezone.localdate()
 
+        eligible_sessions = (
+            Q(
+                sessions__user=self.request.user,
+                sessions__status=TennisSession.Status.COMPLETED,
+                sessions__date__gte=F("start_date"),
+                sessions__date__lte=today,
+            )
+            & (
+                Q(end_date__isnull=True)
+                | Q(sessions__date__lte=F("end_date"))
+            )
+        )
+
         return super().get_queryset().annotate(
             completed_sessions=Count(
                 "sessions",
-                filter=Q(
-                    sessions__user=self.request.user,
-                    sessions__date__gte=F("start_date"),
-                    sessions__date__lte=F("end_date"),
-                ) & Q(sessions__date__lte=today),
+                filter=eligible_sessions,
             )
         )
 
@@ -41,14 +49,15 @@ class TennisFocusListView(OwnedTennisFocusMixin, ListView):
         for focus in context["focuses"]:
             if today < focus.start_date:
                 focus.schedule_status = "Upcoming"
-            elif today > focus.end_date:
+            elif focus.end_date and today > focus.end_date:
                 focus.schedule_status = "Period ended"
             else:
                 focus.schedule_status = "In progress"
 
-            focus.days_remaining = max(
-                (focus.end_date - today).days,
-                0,
+            focus.days_remaining = (
+                max((focus.end_date - today).days, 0)
+                if focus.end_date
+                else None
             )
 
             if focus.target_sessions:

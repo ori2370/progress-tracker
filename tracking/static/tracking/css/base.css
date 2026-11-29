@@ -949,3 +949,11 @@ button.weight-suggestion[hidden] {
 .profile-build-version small {
     font-size: 0.75rem;
 }
+.workout-order-row.workout-exercise-complete {
+    background: #f1f5f4;
+    border-color: #d8e2dd;
+}
+
+.workout-exercise-complete h2 {
+    color: #52645c;
+}

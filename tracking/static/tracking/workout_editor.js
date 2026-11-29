@@ -118,10 +118,18 @@
     });
 
     if (!list) return;
-    const isInactive = row => (
-        row.dataset.inclusion === "skipped"
-        || row.dataset.inclusion === "omitted"
-    );
+    const exerciseGroup = row => {
+        if (
+            row.dataset.inclusion === "skipped"
+            || row.dataset.inclusion === "omitted"
+        ) {
+            return 2;
+        }
+
+        return row.dataset.complete === "true" ? 1 : 0;
+    };
+
+    const isInactive = row => exerciseGroup(row) !== 0;
 
     const groupExercises = () => {
         const scroller = list.closest(".workout-order-scroll");
@@ -130,15 +138,24 @@
         const windowY = window.scrollY;
 
         const sorted = rows().sort((a, b) => (
-            Number(isInactive(a)) - Number(isInactive(b))
+            exerciseGroup(a) - exerciseGroup(b)
             || Number(a.dataset.orderRank) - Number(b.dataset.orderRank)
         ));
 
         sorted.forEach(row => {
-            row.classList.toggle("workout-exercise-inactive", isInactive(row));
+            const group = exerciseGroup(row);
+
+            row.classList.toggle(
+                "workout-exercise-inactive",
+                group === 2
+            );
+            row.classList.toggle(
+                "workout-exercise-complete",
+                group === 1
+            );
+
             list.append(row);
         });
-
         updatePositions();
 
         if (scroller) scroller.scrollTop = scrollTop;

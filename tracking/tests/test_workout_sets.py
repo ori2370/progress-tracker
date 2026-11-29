@@ -301,3 +301,101 @@ class WorkoutSetsTests(TestCase):
             "dumbbell",
         )
         self.assertEqual(self.exercise.sets.count(), 1)
+
+    def test_warmup_is_saved_without_reducing_remaining_working_sets(self):
+        response = self.client.post(
+            self.url,
+            self.payload([
+                {
+                    "set_type": "warmup",
+                    "reps": "12",
+                    "weight_kg": "20.00",
+                },
+                {},
+                {},
+            ]),
+        )
+
+        self.assertRedirects(response, self.url)
+        entry = self.exercise.sets.get()
+        self.assertEqual(entry.set_type, GymSet.SetType.WARMUP)
+
+        response = self.client.get(self.url)
+        self.assertEqual(response.context["working_count"], 0)
+        self.assertEqual(response.context["warmup_count"], 1)
+        self.assertFalse(response.context["goal_reached"])
+        self.assertEqual(len(response.context["set_rows"]), 3)
+
+        detail = self.client.get(
+            reverse(
+                "tracking:gym-workout-detail",
+                args=[self.workout.pk],
+            )
+        )
+        self.assertEqual(detail.context["recorded_set_count"], 0)
+        self.assertEqual(detail.context["warmup_set_count"], 1)
+
+    def test_changing_only_set_type_does_not_save_an_empty_row(self):
+        response = self.client.post(
+            self.url,
+            self.payload([
+                {"set_type": "warmup"},
+                {},
+                {},
+            ]),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response,
+            "Fill at least one set before saving.",
+        )
+        self.assertFalse(self.exercise.sets.exists())
+
+    def test_editing_a_working_set_to_warmup_reopens_the_goal(self):
+        self.record_strength_sets(3)
+        entry = self.exercise.sets.first()
+
+        response = self.client.post(
+            reverse("tracking:gym-set-update", args=[entry.pk]),
+            {
+                "set_type": "warmup",
+                "reps": "8",
+                "weight_kg": "50.00",
+                "weight_basis": "total",
+            },
+        )
+
+        self.assertRedirects(response, self.url)
+        entry.refresh_from_db()
+        self.assertEqual(entry.set_type, GymSet.SetType.WARMUP)
+
+        response = self.client.get(self.url)
+        self.assertEqual(response.context["working_count"], 2)
+        self.assertEqual(response.context["warmup_count"], 1)
+        self.assertFalse(response.context["goal_reached"])
+        self.assertEqual(len(response.context["set_rows"]), 1)
+
+    def test_latest_saved_values_are_separate_for_each_set_type(self):
+        for number, set_type, weight in [
+            (1, GymSet.SetType.WARMUP, "20.00"),
+            (2, GymSet.SetType.WORKING, "50.00"),
+            (3, GymSet.SetType.WARMUP, "25.00"),
+        ]:
+            GymSet.objects.create(
+                exercise=self.exercise,
+                number=number,
+                set_type=set_type,
+                reps=8,
+                weight_kg=weight,
+                weight_basis=GymSet.WeightBasis.TOTAL,
+            )
+
+        response = self.client.get(self.url)
+        latest = response.context["latest_sets_by_type"]
+
+        self.assertEqual(latest["working"]["weight"], "50.00")
+        self.assertEqual(latest["warmup"]["weight"], "25.00")
+        self.assertEqual(response.context["working_count"], 1)
+        self.assertEqual(len(response.context["set_rows"]), 2)
+        self.assertContains(response, 'id="latest-sets-by-type"')

@@ -135,16 +135,30 @@ class WeightSuggestionTests(TestCase):
         )
         rows = response.context["set_rows"]
 
-        self.assertEqual(rows[0]["weight_suggestion"], first)
-        self.assertEqual(rows[1]["weight_suggestion"], second)
-        self.assertIsNone(rows[2]["weight_suggestion"])
+        self.assertEqual(
+            response.context["previous_working_weights"],
+            {
+                "1": {
+                    "weight": str(first.weight_kg),
+                    "basis": first.weight_basis,
+                    "display": first.weight_display,
+                },
+                "2": {
+                    "weight": str(second.weight_kg),
+                    "basis": second.weight_basis,
+                    "display": second.weight_display,
+                },
+            },
+        )
 
         for row in rows:
             self.assertIsNone(row["form"]["weight_kg"].value())
             self.assertIsNone(row["form"]["reps"].value())
 
-        self.assertContains(response, 'data-weight="40.00"')
-        self.assertContains(response, 'data-basis="per_side"')
+        self.assertContains(response, 'id="previous-working-weights"')
+        self.assertContains(response, '"weight": "40.00"')
+        self.assertContains(response, '"basis": "per_side"')
+        self.assertContains(response, "data-weight-suggestion")
         self.assertEqual(self.current.sets.count(), 0)
 
     def test_timed_and_unlinked_exercises_have_no_weight_suggestion(self):
@@ -209,3 +223,58 @@ class WeightSuggestionTests(TestCase):
             response,
             "Fill at least one set before saving.",
         )
+
+    def test_warmup_does_not_shift_working_weight_suggestions(self):
+        previous = self.make_exercise(self.today - timedelta(days=1))
+        warmup = self.add_set(
+            previous,
+            weight="20.00",
+            basis="total",
+        )
+        warmup.set_type = GymSet.SetType.WARMUP
+        warmup.save(update_fields=["set_type"])
+
+        working = self.add_set(
+            previous,
+            number=2,
+            weight="45.00",
+            basis="per_side",
+        )
+
+        response = self.client.get(
+            reverse("tracking:gym-sets-log", args=[self.current.pk])
+        )
+
+        self.assertEqual(
+            response.context["previous_working_weights"],
+            {
+                "1": {
+                    "weight": str(working.weight_kg),
+                    "basis": working.weight_basis,
+                    "display": working.weight_display,
+                },
+            },
+        )
+
+    def test_warmup_is_excluded_from_personal_best(self):
+        previous = self.make_exercise(self.today - timedelta(days=1))
+        warmup = self.add_set(
+            previous,
+            weight="100.00",
+            basis="total",
+        )
+        warmup.set_type = GymSet.SetType.WARMUP
+        warmup.save(update_fields=["set_type"])
+
+        working = self.add_set(
+            previous,
+            number=2,
+            weight="45.00",
+            basis="total",
+        )
+
+        response = self.client.get(
+            reverse("tracking:gym-sets-log", args=[self.current.pk])
+        )
+
+        self.assertEqual(response.context["personal_best"], working)

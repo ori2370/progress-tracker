@@ -44,6 +44,7 @@ class ExerciseProgressMixin:
         )
 
         eligible_sets = GymSet.objects.filter(
+            set_type=GymSet.SetType.WORKING,
             exercise__definition=definition,
             exercise__workout__user=self.request.user,
             exercise__workout__date__lte=today,

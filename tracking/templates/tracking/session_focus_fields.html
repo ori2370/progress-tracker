@@ -1,0 +1,34 @@
+<details class="exercise-note"
+         {% if creating_focus or new_focus_form.errors %}open{% endif %}>
+    <summary>Create a focus</summary>
+
+    <div class="form-field">
+        <label>
+            <input type="checkbox"
+                   name="new_focus"
+                   value="1"
+                   {% if creating_focus %}checked{% endif %}>
+            Create and use this new focus
+        </label>
+    </div>
+
+    <p class="muted">
+        Leave the existing focus selector on “No training focus”.
+        The new focus is created when you save.
+    </p>
+
+    {{ new_focus_form.non_field_errors }}
+
+    {% for field in new_focus_form %}
+        <div class="form-field">
+            {{ field.label_tag }}
+            {{ field }}
+
+            {% if field.help_text %}
+                <p class="muted">{{ field.help_text }}</p>
+            {% endif %}
+
+            {{ field.errors }}
+        </div>
+    {% endfor %}
+</details>
