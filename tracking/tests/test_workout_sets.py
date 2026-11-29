@@ -91,7 +91,8 @@ class WorkoutSetsTests(TestCase):
         response = self.client.get(self.url, {"extra": "1"})
         self.assertEqual(len(response.context["set_rows"]), 1)
         self.assertEqual(response.context["set_rows"][0]["number"], 4)
-        self.assertContains(response, "Fill from previous set")
+        self.assertContains(response, "Previous set")
+        self.assertContains(response, "data-copy-previous")
 
         response = self.client.post(
             self.url,
@@ -167,7 +168,8 @@ class WorkoutSetsTests(TestCase):
 
         response = self.client.get(self.url)
         self.assertContains(response, 'data-duration="45"')
-        self.assertContains(response, "Fill from previous set")
+        self.assertContains(response, "Previous set")
+        self.assertContains(response, "data-copy-previous")
         self.assertEqual(len(response.context["set_rows"]), 1)
 
     def test_plan_is_saved_for_this_exercise(self):
@@ -210,3 +212,92 @@ class WorkoutSetsTests(TestCase):
         self.exercise.refresh_from_db()
         self.assertEqual(self.exercise.planned_sets, 3)
         self.assertEqual(self.exercise.sets.count(), 0)
+
+    def test_bodyweight_display_has_no_basis_label(self):
+        for basis in ["", "total", "per_side", "dumbbell"]:
+            with self.subTest(basis=basis):
+                entry = GymSet(
+                    exercise=self.exercise,
+                    number=1,
+                    reps=23,
+                    weight_kg=0,
+                    weight_basis=basis,
+                )
+
+                self.assertEqual(entry.weight_display, "Bodyweight")
+                self.assertEqual(
+                    entry.performance_display,
+                    "23 reps · Bodyweight",
+                )
+
+        response = self.client.post(
+            self.url,
+            self.payload([
+                {"reps": "23", "weight_kg": "0"},
+                {},
+                {},
+            ]),
+        )
+
+        self.assertRedirects(response, self.url)
+        self.assertEqual(self.exercise.sets.count(), 1)
+        self.assertContains(
+            self.client.get(self.url),
+            "23 reps · Bodyweight",
+        )
+
+    def test_empty_rows_inherit_latest_weighted_set_basis(self):
+        GymSet.objects.create(
+            exercise=self.exercise,
+            number=1,
+            reps=8,
+            weight_kg="40.00",
+            weight_basis="per_side",
+        )
+        GymSet.objects.create(
+            exercise=self.exercise,
+            number=2,
+            reps=12,
+            weight_kg="0",
+            weight_basis="total",
+        )
+
+        response = self.client.get(self.url)
+        rows = response.context["set_rows"]
+
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(
+            rows[0]["form"]["weight_basis"].value(),
+            "per_side",
+        )
+        self.assertIsNone(rows[0]["form"]["reps"].value())
+        self.assertIsNone(rows[0]["form"]["weight_kg"].value())
+
+    def test_validation_error_preserves_explicit_basis(self):
+        GymSet.objects.create(
+            exercise=self.exercise,
+            number=1,
+            reps=8,
+            weight_kg="40.00",
+            weight_basis="per_side",
+        )
+
+        response = self.client.post(
+            self.url,
+            self.payload([
+                {
+                    "reps": "8",
+                    "weight_basis": "dumbbell",
+                },
+                {},
+            ]),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        row_form = response.context["formset"].forms[0]
+        self.assertIn("weight_kg", row_form.errors)
+        self.assertEqual(
+            row_form["weight_basis"].value(),
+            "dumbbell",
+        )
+        self.assertEqual(self.exercise.sets.count(), 1)

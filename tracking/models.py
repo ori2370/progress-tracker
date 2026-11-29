@@ -560,6 +560,9 @@ class GymSet(models.Model):
         if self.weight_kg is None:
             return ""
 
+        if self.weight_kg == 0:
+            return "Bodyweight"
+
         labels = {
             self.WeightBasis.TOTAL: "total",
             self.WeightBasis.PER_SIDE: "per side",
@@ -571,6 +574,16 @@ class GymSet(models.Model):
         )
 
         return f"{self.weight_kg} kg ({label})"
+
+    @property
+    def performance_display(self):
+        if self.duration_seconds is not None:
+            return self.duration_display
+
+        if self.weight_kg == 0:
+            return f"{self.reps} reps · Bodyweight"
+
+        return f"{self.reps} reps × {self.weight_display}"
     def __str__(self):
         if self.duration_seconds is not None:
             return f"Set {self.number}: {self.duration_display}"

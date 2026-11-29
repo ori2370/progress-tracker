@@ -31,6 +31,9 @@
     const markChanged = () => {
         dirty = true;
         updatePositions();
+        rows().forEach((row, index) => {
+            row.dataset.orderRank = index + 1;
+        });
         status.textContent = "Release to save the new order.";
     };
 
@@ -115,7 +118,34 @@
     });
 
     if (!list) return;
+    const isInactive = row => (
+        row.dataset.inclusion === "skipped"
+        || row.dataset.inclusion === "omitted"
+    );
 
+    const groupExercises = () => {
+        const scroller = list.closest(".workout-order-scroll");
+        const scrollTop = scroller?.scrollTop;
+        const windowX = window.scrollX;
+        const windowY = window.scrollY;
+
+        const sorted = rows().sort((a, b) => (
+            Number(isInactive(a)) - Number(isInactive(b))
+            || Number(a.dataset.orderRank) - Number(b.dataset.orderRank)
+        ));
+
+        sorted.forEach(row => {
+            row.classList.toggle("workout-exercise-inactive", isInactive(row));
+            list.append(row);
+        });
+
+        updatePositions();
+
+        if (scroller) scroller.scrollTop = scrollTop;
+        window.scrollTo(windowX, windowY);
+    };
+
+    list.addEventListener("workout-inclusion-updated", groupExercises);
     const cancelHold = () => {
         clearTimeout(holdTimer);
         holdTimer = null;
@@ -135,11 +165,11 @@
         }
 
         const before = rows().find(row => {
-            if (row === dragged) return false;
+            if (row === dragged || isInactive(row)) return false;
 
             const rect = row.getBoundingClientRect();
             return pointerY < rect.top + rect.height / 2;
-        });
+        }) || rows().find(isInactive);
 
         const previous = order();
         list.insertBefore(dragged, before || null);
@@ -185,11 +215,13 @@
         if (
             event.pointerType !== "mouse"
             || event.button !== 0
-            || event.target.closest("a, button, input")
+            || event.target.closest(
+    "a, button, input, select, textarea, label, summary"
+)
         ) return;
 
         const row = event.target.closest("[data-exercise-row]");
-        if (!row) return;
+        if (!row || isInactive(row)) return;
 
         event.preventDefault();
         mousePointer = event.pointerId;
@@ -225,11 +257,13 @@
 
         if (
             event.touches.length !== 1
-            || event.target.closest("a, button, input")
+            || event.target.closest(
+    "a, button, input, select, textarea, label, summary"
+)
         ) return;
 
         const row = event.target.closest("[data-exercise-row]");
-        if (!row) return;
+        if (!row || isInactive(row)) return;
 
         const touch = event.touches[0];
         pending = {
@@ -294,7 +328,7 @@
         ) return;
 
         const row = event.target.closest("[data-exercise-row]");
-        if (!row || event.target !== row) return;
+        if (!row || event.target !== row || isInactive(row)) return;
 
         event.preventDefault();
 
@@ -305,7 +339,7 @@
             list.insertBefore(row, previous);
         } else {
             const next = row.nextElementSibling;
-            if (!next) return;
+            if (!next || isInactive(next)) return;
 
             list.insertBefore(next, row);
         }
@@ -316,5 +350,5 @@
         void saveOrder();
     });
 
-    updatePositions();
+    groupExercises();
 })();

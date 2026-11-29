@@ -130,10 +130,14 @@
            aria-live="polite"></p>
 
         <div class="template-exercise-scroll workout-order-scroll">
-            <div class="session-list" id="workout-exercise-list">
+            <div class="session-list"
+                id="workout-exercise-list"
+                tabindex="-1">
                 {% for exercise in workout.exercises.all %}
                     <article class="card workout-order-row"
                              data-exercise-row
+                             data-inclusion="{{ exercise.inclusion }}"
+                             data-order-rank="{{ exercise.position }}"
                              tabindex="0">
 
                         <input type="hidden"
@@ -170,7 +174,7 @@
                                                         {% if set.duration_seconds != None %}
                                                             {{ set.duration_display }}
                                                         {% else %}
-                                                            {{ set.reps }} reps × {{ set.weight_display }}
+                                                            {{ set.performance_display }}
                                                         {% endif %}
                                                     </span>
                                                     <a href="{% url 'tracking:gym-set-update' set.pk %}">
@@ -237,7 +241,7 @@
                                             {% if set.duration_seconds != None %}
                                                 {{ set.duration_display }}
                                             {% else %}
-                                                {{ set.reps }} reps × {{ set.weight_display }}
+                                                {{ set.performance_display }}
                                             {% endif %}
                                         </span>
                                         <a href="{% url 'tracking:gym-set-update' set.pk %}">
@@ -274,5 +278,7 @@
 {% block scripts %}
     {% if workout.is_in_progress %}
         <script src="{% static 'tracking/workout_editor.js' %}" defer></script>
+        <script src="{% static 'tracking/workout_exercise_actions.js' %}" defer></script>
+
     {% endif %}
 {% endblock %}

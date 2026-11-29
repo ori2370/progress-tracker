@@ -42,7 +42,13 @@ class WorkoutSetRowForm(forms.Form):
         widget=forms.NumberInput(attrs={"min": 0, "max": 59}),
     )
 
-    def __init__(self, *args, exercise, **kwargs):
+    def __init__(
+        self,
+        *args,
+        exercise,
+        default_basis=GymSet.WeightBasis.TOTAL,
+        **kwargs,
+    ):
         super().__init__(*args, **kwargs)
         self.is_timed = (
             exercise.tracking_mode == ExerciseTrackingMode.DURATION
@@ -55,6 +61,7 @@ class WorkoutSetRowForm(forms.Form):
         else:
             self.fields.pop("minutes")
             self.fields.pop("seconds")
+            self.initial.setdefault("weight_basis", default_basis)
     def has_changed(self):
         return any(
             name != "weight_basis"

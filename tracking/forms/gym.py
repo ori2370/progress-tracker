@@ -277,8 +277,17 @@ class GymExerciseForm(forms.ModelForm):
         self.fields["definition"].empty_label = (
             "New exercise / activity"
         )
+        used_definitions = workout.exercises.filter(
+            definition__isnull=False,
+        ).values_list("definition_id", flat=True)
+
         self.fields["definition"].queryset = (
             ExerciseDefinition.objects.filter(user=user)
+            .exclude(pk__in=used_definitions)
+        )
+        self.fields["definition"].error_messages["invalid_choice"] = (
+            "Choose an available exercise. For an exercise already "
+            "in this workout, log more sets or restore its existing entry."
         )
 
     def clean(self):

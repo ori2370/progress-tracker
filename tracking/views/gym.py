@@ -390,7 +390,22 @@ class GymExerciseCreateView(OwnedGymDataMixin, CreateView):
         )
 
         with transaction.atomic():
-            GymWorkout.objects.select_for_update().get(pk=workout.pk)
+            workout = get_object_or_404(
+                GymWorkout.objects.select_for_update(),
+                pk=workout.pk,
+                user=self.request.user,
+            )
+
+            # Also prevent re-adding a one-time activity by the same name.
+            if new_name and workout.exercises.filter(
+                name__iexact=new_name,
+            ).exists():
+                form.add_error(
+                    "new_name",
+                    "This activity is already in the workout. "
+                    "Log more sets or restore its existing entry.",
+                )
+                return self.form_invalid(form)
 
             if new_name and form.cleaned_data["save_to_library"]:
                 definition, created = (
@@ -410,10 +425,30 @@ class GymExerciseCreateView(OwnedGymDataMixin, CreateView):
                     )
                     return self.form_invalid(form)
 
+            # Recheck under the workout lock, including when a typed
+            # name resolves to an existing library exercise.
+            if definition and workout.exercises.filter(
+                definition=definition,
+            ).exists():
+                form.add_error(
+                    "new_name" if new_name else "definition",
+                    "This exercise is already in the workout. "
+                    "Log more sets or restore its existing entry.",
+                )
+                return self.form_invalid(form)
+
             last_position = workout.exercises.aggregate(
                 last=Max("position")
             )["last"]
 
+            if (last_position or 0) >= 32767:
+                form.add_error(
+                    None,
+                    "This workout has reached the maximum exercise order.",
+                )
+                return self.form_invalid(form)
+
+            form.instance.workout = workout
             form.instance.position = (last_position or 0) + 1
             form.instance.definition = definition
             form.instance.tracking_mode = (
@@ -426,6 +461,7 @@ class GymExerciseCreateView(OwnedGymDataMixin, CreateView):
             )
 
             return super().form_valid(form)
+
     def get_success_url(self):
         return reverse(
             "tracking:gym-workout-detail",

@@ -66,6 +66,18 @@ class WorkoutSetsView(
         return min(20, remaining)
 
     def make_formset(self):
+        exercise = self.get_exercise()
+
+        last_weighted_set = exercise.sets.filter(
+            weight_kg__gt=0,
+        ).order_by("-number").first()
+
+        default_basis = (
+            last_weighted_set.weight_basis
+            if last_weighted_set and last_weighted_set.weight_basis
+            else GymSet.WeightBasis.TOTAL
+        )
+
         return WorkoutSetFormSet(
             data=(
                 self.request.POST
@@ -74,7 +86,10 @@ class WorkoutSetsView(
             ),
             initial=[{} for _ in range(self.get_count())],
             prefix="sets",
-            form_kwargs={"exercise": self.get_exercise()},
+            form_kwargs={
+                "exercise": exercise,
+                "default_basis": default_basis,
+            },
         )
 
     def render_editor(self, formset, plan_form=None, error=None):

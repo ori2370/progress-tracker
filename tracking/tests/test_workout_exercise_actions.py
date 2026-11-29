@@ -117,17 +117,17 @@ class WorkoutExerciseActionTests(TestCase):
             GymSet.objects.filter(pk=recorded.pk).exists()
         )
 
-    def test_manual_exercise_cannot_be_skipped_or_omitted(self):
-        for inclusion in ["skipped", "omitted"]:
+    def test_unstarted_manual_exercise_can_be_skipped_omitted_and_restored(self):
+        for inclusion in ["skipped", "included", "omitted", "included"]:
             with self.subTest(inclusion=inclusion):
                 response = self.client.post(
                     self.inclusion_url(self.manual),
                     {"inclusion": inclusion},
                 )
-                self.assertEqual(response.status_code, 400)
 
-        self.manual.refresh_from_db()
-        self.assertEqual(self.manual.inclusion, "included")
+                self.assertRedirects(response, self.detail_url)
+                self.manual.refresh_from_db()
+                self.assertEqual(self.manual.inclusion, inclusion)
 
     def test_reordering_preserves_recorded_sets(self):
         recorded = GymSet.objects.create(

@@ -1,6 +1,7 @@
-{% if workout.is_in_progress and exercise.copied_from_template %}
+{% if workout.is_in_progress %}
     {% if not exercise.sets.all %}
         <form method="post"
+              data-inclusion-form
               action="{% url 'tracking:gym-exercise-inclusion' exercise.pk %}">
             {% csrf_token %}
 

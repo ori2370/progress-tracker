@@ -40,10 +40,6 @@ class WorkoutExerciseInclusionView(OwnedGymDataMixin, View):
                     "Exercise selection can only change during an ongoing workout."
                 )
 
-            if not exercise.copied_from_template:
-                return HttpResponseBadRequest(
-                    "This action applies only to exercises copied from a template."
-                )
 
             if exercise.sets.exists():
                 return HttpResponseBadRequest(
