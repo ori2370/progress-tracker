@@ -1,5 +1,5 @@
 {% extends "tracking/base.html" %}
-
+{% load static %}
 {% block title %}Log Exercise Sets{% endblock %}
 
 {% block content %}
@@ -98,7 +98,7 @@
                     <p>{% if set.duration_seconds != None %}
                             {{ set.duration_display }}
                         {% else %}
-                            {{ set.reps }} reps × {{ set.weight_display }}
+                            {{ set.performance_display }}
                         {% endif %}
                     </p>
 
@@ -112,4 +112,7 @@
             {% endfor %}
         </div>
     </section>
+{% endblock %}
+{% block scripts %}
+    <script src="{% static 'tracking/weight_basis_visibility.js' %}" defer></script>
 {% endblock %}

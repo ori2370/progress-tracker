@@ -919,3 +919,24 @@ button.weight-suggestion:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
 }
+
+button.weight-suggestion[hidden] {
+    display: none;
+}
+.form-field[hidden] {
+    display: none;
+}
+.workout-order-row.workout-exercise-inactive {
+    background: #f4f6f9;
+    border-style: dashed;
+    cursor: default;
+}
+
+.workout-exercise-inactive h2,
+.workout-exercise-inactive > p {
+    color: #64748b;
+}
+
+#workout-exercise-list:focus {
+    outline: none;
+}

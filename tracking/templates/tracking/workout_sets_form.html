@@ -60,7 +60,7 @@
                             {% if set.duration_seconds != None %}
                                 {{ set.duration_display }}
                             {% else %}
-                                {{ set.reps }} reps × {{ set.weight_display }}
+                                {{ set.performance_display }}
                             {% endif %}
                         </span>
 
@@ -133,13 +133,21 @@
                                     </label>
                                     {{ field }}
                                     {{ field.errors }}
+                                    {% if field.name == "reps" or field.name == "minutes" %}
+                                        <button type="button"
+                                                class="weight-suggestion"
+                                                data-copy-previous
+                                                hidden>
+                                            Previous set
+                                        </button>
+                                    {% endif %}
                                     {% if field.name == "weight_kg" and row.weight_suggestion %}
                                         <button type="button"
                                                 class="weight-suggestion"
                                                 data-weight-suggestion
                                                 data-weight="{{ row.weight_suggestion.weight_kg|unlocalize }}"
                                                 data-basis="{{ row.weight_suggestion.weight_basis }}">
-                                            Use previous:
+                                             Last workout:
                                             {{ row.weight_suggestion.weight_display }}
                                         </button>
                                     {% endif %}
@@ -147,13 +155,6 @@
                             {% endfor %}
                         </div>
 
-                        {% if not forloop.first or last_recorded_set %}
-                            <button type="button"
-                                    class="button secondary"
-                                    data-copy-previous>
-                                Fill from previous set
-                            </button>
-                        {% endif %}
 
                         <p class="muted"
                            data-copy-feedback
@@ -177,5 +178,6 @@
 {% endblock %}
 
 {% block scripts %}
+    <script src="{% static 'tracking/weight_basis_visibility.js' %}" defer></script>
     <script src="{% static 'tracking/workout_sets.js' %}" defer></script>
 {% endblock %}

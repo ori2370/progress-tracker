@@ -413,3 +413,85 @@ class GymWorkoutTests(TestCase):
         self.assertTrue(
             GymWorkout.objects.filter(pk=self.workout.pk).exists()
         )
+
+    def test_existing_exercise_is_unavailable_in_every_inclusion_state(self):
+        url = reverse(
+            "tracking:gym-exercise-create",
+            args=[self.workout.pk],
+        )
+        available = ExerciseDefinition.objects.create(
+            user=self.owner,
+            name="Cable row",
+        )
+
+        for inclusion in ["included", "skipped", "omitted"]:
+            with self.subTest(inclusion=inclusion):
+                self.exercise.inclusion = inclusion
+                self.exercise.save(update_fields=["inclusion"])
+
+                response = self.client.get(url)
+                choices = response.context["form"].fields[
+                    "definition"
+                ].queryset
+
+                self.assertFalse(
+                    choices.filter(pk=self.definition.pk).exists()
+                )
+                self.assertTrue(
+                    choices.filter(pk=available.pk).exists()
+                )
+
+                response = self.client.post(
+                    url,
+                    {"definition": self.definition.pk},
+                )
+
+                self.assertEqual(response.status_code, 200)
+                self.assertIn(
+                    "definition",
+                    response.context["form"].errors,
+                )
+                self.assertEqual(self.workout.exercises.count(), 1)
+
+    def test_typed_library_name_cannot_bypass_duplicate_check(self):
+        # Use a different snapshot name so this exercises the
+        # definition check after resolving the typed library name.
+        self.exercise.name = "Original machine label"
+        self.exercise.save(update_fields=["name"])
+
+        response = self.client.post(
+            reverse(
+                "tracking:gym-exercise-create",
+                args=[self.workout.pk],
+            ),
+            {
+                "new_name": self.definition.name,
+                "save_to_library": "on",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("new_name", response.context["form"].errors)
+        self.assertEqual(self.workout.exercises.count(), 1)
+
+    def test_one_time_activity_cannot_be_added_twice_by_name(self):
+        activity = GymExercise.objects.create(
+            workout=self.workout,
+            name="Warm-up walk",
+            position=2,
+        )
+
+        response = self.client.post(
+            reverse(
+                "tracking:gym-exercise-create",
+                args=[self.workout.pk],
+            ),
+            {"new_name": "warm-up walk"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("new_name", response.context["form"].errors)
+        self.assertEqual(self.workout.exercises.count(), 2)
+        self.assertTrue(
+            GymExercise.objects.filter(pk=activity.pk).exists()
+        )
