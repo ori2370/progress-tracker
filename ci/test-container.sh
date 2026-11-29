@@ -41,7 +41,30 @@ wait_for_readiness() {
 }
 
 echo "Building the application image..."
-docker build -t "$IMAGE" .
+docker build \
+    --build-arg "BUILD_REVISION=0123456789abcdef0123456789abcdef01234567" \
+    --build-arg "BUILD_TIME=2026-11-29T12:30:00Z" \
+    -t "$IMAGE" .
+
+echo "Checking build metadata inside the image..."
+docker run --rm -i "$IMAGE" python - <<'PY'
+from datetime import datetime, timezone
+
+from tracking.services.build_version import get_build_version
+
+version = get_build_version()
+
+assert version["revision"] == (
+    "0123456789abcdef0123456789abcdef01234567"
+)
+assert version["short_revision"] == "0123456"
+assert version["built_at"] == datetime(
+    2026, 11, 29, 12, 30,
+    tzinfo=timezone.utc,
+)
+
+print("PASS: image contains the expected build metadata.")
+PY
 
 echo "Checking that the application runs as a non-root user..."
 test "$(docker run --rm "$IMAGE" id -u)" != "0"

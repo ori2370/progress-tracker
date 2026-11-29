@@ -8,7 +8,7 @@ from django.urls import reverse_lazy
 from django.views.generic import UpdateView
 from ..services.measurements import get_measurement_summary
 from ..forms.accounts import ProfileForm
-
+from ..services.build_version import get_build_version
 
 class AccountLoginView(LoginView):
     template_name = "tracking/account_form.html"
@@ -42,6 +42,7 @@ class ProfileUpdateView(LoginRequiredMixin, UpdateView):
         context.update(
             get_measurement_summary(self.request.user)
         )
+        context["build_version"] = get_build_version()
         return context
 
 class AccountPasswordChangeView(

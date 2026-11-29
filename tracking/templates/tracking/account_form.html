@@ -60,5 +60,17 @@
     </form>
     {% if request.resolver_match.url_name == "profile" %}
         {% include "tracking/measurement_summary.html" %}
+
+        <p class="profile-build-version">
+            <small>
+                Version
+                <span title="{{ build_version.revision }}">
+                    {{ build_version.short_revision }}
+                </span>
+                {% if build_version.built_at %}
+                    · Built {{ build_version.built_at|date:"j M Y, H:i T" }}
+                {% endif %}
+            </small>
+        </p>
     {% endif %}
 {% endblock %}

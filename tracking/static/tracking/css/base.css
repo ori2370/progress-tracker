@@ -940,3 +940,12 @@ button.weight-suggestion[hidden] {
 #workout-exercise-list:focus {
     outline: none;
 }
+.profile-build-version {
+    margin-top: 2rem;
+    color: #64748b;
+    text-align: right;
+}
+
+.profile-build-version small {
+    font-size: 0.75rem;
+}

@@ -14,7 +14,11 @@ RUN groupadd --system app \
     && chown app:app /app
 
 COPY --chown=app:app . .
+ARG BUILD_REVISION=development
+ARG BUILD_TIME=""
 
+ENV APP_BUILD_REVISION=${BUILD_REVISION} \
+    APP_BUILD_TIME=${BUILD_TIME}
 USER app
 
 EXPOSE 8000
