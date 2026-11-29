@@ -109,6 +109,18 @@
 
                     <h2>{{ session.focus }}</h2>
                     <p class="muted">
+                        {% if session.training_focus %}
+                            Focus: {{ session.training_focus.title }} ·
+                        {% endif %}
+                        <a href="{% url 'tracking:tennis-session-focus' session.pk %}">
+                            {% if session.training_focus %}
+                                Change focus
+                            {% else %}
+                                Add training focus
+                            {% endif %}
+                        </a>
+                    </p>
+                    <p class="muted">
                         {{ session.get_status_display }}
                         · {% include "tracking/session_timer.html" with session=session only %}
                     </p>

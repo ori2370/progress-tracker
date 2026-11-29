@@ -177,8 +177,9 @@ class GymSetForm(forms.ModelForm):
 
     class Meta:
         model = GymSet
-        fields = ["reps", "weight_kg", "weight_basis"]
+        fields = ["set_type", "reps", "weight_kg", "weight_basis"]
         labels = {
+            "set_type": "Set type",
             "reps": "Reps",
             "weight_kg": "Weight (kg)",
             "weight_basis": "Weight basis",
@@ -196,6 +197,7 @@ class GymSetForm(forms.ModelForm):
     def __init__(self, *args, exercise, **kwargs):
         super().__init__(*args, **kwargs)
         self.instance.exercise = exercise
+        self.fields["set_type"].required = False
         self.is_timed = (
             exercise.tracking_mode == ExerciseTrackingMode.DURATION
         )
@@ -216,7 +218,12 @@ class GymSetForm(forms.ModelForm):
             self.fields.pop("seconds")
             self.fields["reps"].required = True
             self.fields["weight_kg"].required = True
-
+    def clean_set_type(self):
+        return (
+            self.cleaned_data.get("set_type")
+            or self.instance.set_type
+            or GymSet.SetType.WORKING
+        )
     def clean(self):
         cleaned_data = super().clean()
 

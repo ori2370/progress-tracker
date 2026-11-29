@@ -96,3 +96,22 @@ const tennisForm = tennisTypeSelect?.closest("form");
 if (tennisForm) {
     new TennisSessionFormController(tennisForm);
 }
+
+const newFocusToggle = tennisForm?.querySelector(
+    '[name="new_focus"]'
+);
+
+if (newFocusToggle) {
+    const updateNewFocusFields = () => {
+        const container = newFocusToggle.closest("details");
+
+        container.querySelectorAll(
+            '[name^="new-focus-"]'
+        ).forEach(control => {
+            control.disabled = !newFocusToggle.checked;
+        });
+    };
+
+    newFocusToggle.addEventListener("change", updateNewFocusFields);
+    updateNewFocusFields();
+}

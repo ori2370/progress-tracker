@@ -14,7 +14,7 @@ class TennisFocus(models.Model):
     title = models.CharField(max_length=150)
     goal = models.TextField(blank=True)
     start_date = models.DateField()
-    end_date = models.DateField()
+    end_date = models.DateField(blank=True, null=True)
     target_sessions = models.PositiveIntegerField(
         blank=True,
         null=True,
@@ -27,8 +27,11 @@ class TennisFocus(models.Model):
         verbose_name_plural = "tennis focuses"
         constraints = [
             models.CheckConstraint(
-                condition=models.Q(
-                    end_date__gte=models.F("start_date")
+                condition=(
+                    models.Q(end_date__isnull=True)
+                    | models.Q(
+                        end_date__gte=models.F("start_date")
+                    )
                 ),
                 name="tennis_focus_valid_date_range",
             ),
@@ -428,6 +431,15 @@ class GymExercise(models.Model):
 
 
 class GymSet(models.Model):
+    class SetType(models.TextChoices):
+        WORKING = "working", "Working set"
+        WARMUP = "warmup", "Warm-up"
+
+    set_type = models.CharField(
+        max_length=10,
+        choices=SetType.choices,
+        default=SetType.WORKING,
+    )
     class WeightBasis(models.TextChoices):
         UNSPECIFIED = "", "Not specified"
         TOTAL = "total", "Total"

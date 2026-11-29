@@ -7,7 +7,7 @@ from django.urls import reverse_lazy,reverse
 from django.utils import timezone
 from django.views.generic import CreateView, ListView, UpdateView, DetailView,TemplateView,DeleteView
 from ..forms.gym import BodyMeasurementForm, GymWorkoutForm,ExerciseDefinitionForm
-from ..models import BodyMeasurement, ExerciseTrackingMode, GymWorkout,ExerciseDefinition,GymExercise,WorkoutTemplate,CatalogExercise
+from ..models import BodyMeasurement, ExerciseTrackingMode, GymWorkout,ExerciseDefinition,GymExercise,WorkoutTemplate,CatalogExercise,GymSet
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from ..forms.gym import GymExerciseForm
@@ -227,19 +227,28 @@ class GymWorkoutDetailView(OwnedGymDataMixin, DetailView):
         exercises = list(self.object.exercises.all())
 
         recorded_exercises = 0
-        recorded_sets = 0
+        working_sets = 0
+        warmup_sets = 0
         skipped_exercises = 0
         visible_exercises = []
 
         for exercise in exercises:
             sets = list(exercise.sets.all())
             exercise.recorded_set_count = len(sets)
+            exercise.working_set_count = sum(
+                entry.set_type == GymSet.SetType.WORKING
+                for entry in sets
+            )
+            exercise.warmup_set_count = (
+                len(sets) - exercise.working_set_count
+            )
 
             if exercise.inclusion == "omitted":
                 continue
 
             visible_exercises.append(exercise)
-            recorded_sets += len(sets)
+            working_sets += exercise.working_set_count
+            warmup_sets += exercise.warmup_set_count
 
             if sets:
                 recorded_exercises += 1
@@ -250,7 +259,8 @@ class GymWorkoutDetailView(OwnedGymDataMixin, DetailView):
         context.update({
             "visible_exercises": visible_exercises,
             "recorded_exercise_count": recorded_exercises,
-            "recorded_set_count": recorded_sets,
+            "recorded_set_count": working_sets,
+            "warmup_set_count": warmup_sets,
             "skipped_exercise_count": skipped_exercises,
         })
 

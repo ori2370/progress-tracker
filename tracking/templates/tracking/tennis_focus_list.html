@@ -29,7 +29,11 @@
                         <h2>{{ focus.title }}</h2>
                         <p class="muted">
                             {{ focus.start_date|date:"j M Y" }}
-                            – {{ focus.end_date|date:"j M Y" }}
+                            {% if focus.end_date %}
+                                - {{ focus.end_date|date:"j M Y" }}
+                            {% else %}
+                                · No end date
+                            {% endif %}
                             · {{ focus.schedule_status }}
                         </p>
                     </div>
@@ -79,7 +83,7 @@
                     </p>
                 {% endif %}
 
-                {% if focus.schedule_status == "In progress" %}
+                {% if focus.schedule_status == "In progress" and focus.end_date %}
                     {% if focus.days_remaining %}
                         <p>
                             {{ focus.days_remaining }}

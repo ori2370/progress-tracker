@@ -28,6 +28,9 @@
 
                     {{ field.errors }}
                 </div>
+                {% if field.name == "training_focus" %}
+                    {% include "tracking/session_focus_fields.html" %}
+                {% endif %}
             {% endif %}
         {% endfor %}
 

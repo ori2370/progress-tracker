@@ -25,7 +25,7 @@ def previous_weight_sets(exercise):
             workout__user_id=exercise.workout.user_id,
             workout__status=GymWorkout.Status.COMPLETED,
             tracking_mode=ExerciseTrackingMode.STRENGTH,
-            sets__isnull=False,
+            sets__set_type=GymSet.SetType.WORKING,
         )
         .exclude(workout_id=exercise.workout_id)
         .select_related("workout")
@@ -41,14 +41,24 @@ def previous_weight_sets(exercise):
     if previous is None:
         return []
 
-    return list(
-        previous.sets.filter(
-            weight_kg__isnull=False,
-            duration_seconds__isnull=True,
-            weight_basis__in=[
-                GymSet.WeightBasis.TOTAL,
-                GymSet.WeightBasis.PER_SIDE,
-                GymSet.WeightBasis.PER_DUMBBELL,
-            ],
-        )
-    )
+    known_bases = {
+        GymSet.WeightBasis.TOTAL,
+        GymSet.WeightBasis.PER_SIDE,
+        GymSet.WeightBasis.PER_DUMBBELL,
+    }
+    suggestions = []
+
+    working_sets = previous.sets.filter(
+        set_type=GymSet.SetType.WORKING,
+    ).order_by("number")
+
+    for working_number, entry in enumerate(working_sets, start=1):
+        if (
+            entry.weight_kg is not None
+            and entry.duration_seconds is None
+            and entry.weight_basis in known_bases
+        ):
+            entry.working_number = working_number
+            suggestions.append(entry)
+
+    return suggestions

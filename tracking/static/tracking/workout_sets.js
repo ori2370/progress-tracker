@@ -3,15 +3,22 @@
     if (!editor) return;
 
     const rows = [...editor.querySelectorAll(".workout-set-row")];
-    const recorded = editor.querySelector("#last-recorded-set");
     const explicitBasis = new Set();
-
+    const previousWeights = JSON.parse(
+        document.querySelector("#previous-working-weights")?.textContent
+        || "{}"
+    );
+    const latestSetsByType = JSON.parse(
+        document.querySelector("#latest-sets-by-type")?.textContent
+        || "{}"
+    );
     const field = (row, name) => (
         row.querySelector(`[name$="-${name}"]`)
     );
 
     function readRow(row) {
         return {
+            setType: field(row, "set_type")?.value || "working",
             reps: field(row, "reps")?.value ?? "",
             weight: field(row, "weight_kg")?.value ?? "",
             basis: field(row, "weight_basis")?.value ?? "",
@@ -20,20 +27,6 @@
         };
     }
 
-    function readRecorded() {
-        if (!recorded) return null;
-
-        const duration = recorded.dataset.duration ?? "";
-        const total = duration === "" ? null : Number(duration);
-
-        return {
-            reps: recorded.dataset.reps ?? "",
-            weight: recorded.dataset.weight ?? "",
-            basis: recorded.dataset.basis ?? "",
-            minutes: total === null ? "" : String(Math.floor(total / 60)),
-            seconds: total === null ? "" : String(total % 60),
-        };
-    }
 
     function hasValues(values) {
         return values && [
@@ -84,9 +77,22 @@
     }
 
     function previousValues(index) {
-        return index > 0
-            ? readRow(rows[index - 1])
-            : readRecorded();
+        const row = rows[index];
+        const setType = field(row, "set_type")?.value || "working";
+        const timed = Boolean(field(row, "minutes"));
+
+        for (let previousIndex = index - 1; previousIndex >= 0; previousIndex--) {
+            const values = readRow(rows[previousIndex]);
+
+            if (
+                values.setType === setType
+                && isComplete(values, timed)
+            ) {
+                return values;
+            }
+        }
+
+        return latestSetsByType[setType] || null;
     }
 
     function inheritBasis(index, basis) {
@@ -106,12 +112,21 @@
     }
 
     function updateControls() {
+        let workingNumber = Number(editor.dataset.workingCount || 0);
+
         rows.forEach((row, index) => {
             const values = readRow(row);
             const timed = Boolean(field(row, "minutes"));
             const previous = previousValues(index);
             const copy = row.querySelector("[data-copy-previous]");
             const suggestion = row.querySelector("[data-weight-suggestion]");
+            const isWorking = (
+                (field(row, "set_type")?.value || "working") === "working"
+            );
+
+            if (isWorking) {
+                workingNumber += 1;
+            }
 
             if (copy) {
                 const available = (
@@ -126,12 +141,31 @@
                 copy.hidden = !available || isComplete(values, timed);
 
                 if (available) {
-                    copy.textContent = `Previous set: ${describe(previous, timed)}`;
+                    const label = isWorking
+                        ? "Previous working set"
+                        : "Previous warm-up";
+
+                    copy.textContent =
+                        `${label}: ${describe(previous, timed)}`;
                 }
             }
 
             if (suggestion) {
-                suggestion.hidden = values.weight !== "";
+                const match = isWorking
+                    ? previousWeights[String(workingNumber)]
+                    : null;
+
+                suggestion.hidden = !match || values.weight !== "";
+
+                if (match) {
+                    suggestion.dataset.weight = match.weight;
+                    suggestion.dataset.basis = match.basis;
+                    suggestion.textContent =
+                        `Last workout: ${match.display}`;
+                } else {
+                    delete suggestion.dataset.weight;
+                    delete suggestion.dataset.basis;
+                }
             }
         });
     }
@@ -146,7 +180,7 @@
 
     rows.forEach((row, index) => {
         row.addEventListener("input", updateControls);
-
+        row.addEventListener("change", updateControls);
         const basis = field(row, "weight_basis");
 
         basis?.addEventListener("change", () => {
@@ -188,6 +222,7 @@
             "click",
             event => {
                 const button = event.currentTarget;
+                if (!button.dataset.weight || !button.dataset.basis) return;
 
                 setValue(row, "weight_kg", button.dataset.weight);
                 setValue(row, "weight_basis", button.dataset.basis);

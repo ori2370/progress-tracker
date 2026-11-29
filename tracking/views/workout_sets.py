@@ -51,7 +51,10 @@ class WorkoutSetsView(
         exercise = self.get_exercise()
         remaining = max(
             0,
-            exercise.planned_sets - exercise.sets.count(),
+            exercise.planned_sets
+            - exercise.sets.filter(
+                set_type=GymSet.SetType.WORKING,
+            ).count(),
         )
 
         source = (
@@ -95,6 +98,34 @@ class WorkoutSetsView(
     def render_editor(self, formset, plan_form=None, error=None):
         exercise = self.get_exercise()
         recorded = list(exercise.sets.all())
+        latest_sets_by_type = {}
+
+        for entry in sorted(recorded, key=lambda item: item.number):
+            latest_sets_by_type[entry.set_type] = {
+                "setType": entry.set_type,
+                "reps": str(entry.reps) if entry.reps is not None else "",
+                "weight": (
+                    str(entry.weight_kg)
+                    if entry.weight_kg is not None
+                    else ""
+                ),
+                "basis": entry.weight_basis,
+                "minutes": (
+                    str(entry.duration_seconds // 60)
+                    if entry.duration_seconds is not None
+                    else ""
+                ),
+                "seconds": (
+                    str(entry.duration_seconds % 60)
+                    if entry.duration_seconds is not None
+                    else ""
+                ),
+            }
+        working_count = sum(
+            entry.set_type == GymSet.SetType.WORKING
+            for entry in recorded
+        )
+        warmup_count = len(recorded) - working_count
         can_set_legacy_weight_basis = (
             not exercise.workout.is_in_progress
             and bool(recorded)
@@ -128,9 +159,12 @@ class WorkoutSetsView(
             "editor_error": error,
             "recorded_sets": recorded,
             "recorded_count": len(recorded),
-            "goal_reached": len(recorded) >= exercise.planned_sets,
+            "working_count": working_count,
+            "warmup_count": warmup_count,
+            "goal_reached": working_count >= exercise.planned_sets,
             "extra_requested": source.get("extra") == "1",
             "last_recorded_set": recorded[-1] if recorded else None,
+            "latest_sets_by_type": latest_sets_by_type,
             "can_set_legacy_weight_basis": can_set_legacy_weight_basis,
             "set_rows": [
                 {
@@ -142,15 +176,15 @@ class WorkoutSetsView(
         }
         context.update(self.get_progress_context(exercise))
         previous_sets = previous_weight_sets(exercise)
-        previous_by_number = {
-            entry.number: entry
+
+        context["previous_working_weights"] = {
+            str(entry.working_number): {
+                "weight": str(entry.weight_kg),
+                "basis": entry.weight_basis,
+                "display": entry.weight_display,
+            }
             for entry in previous_sets
         }
-
-        for row in context["set_rows"]:
-            row["weight_suggestion"] = previous_by_number.get(
-                row["number"]
-            )
         return render(self.request, self.template_name, context)
 
     def get(self, request, *args, **kwargs):
@@ -216,6 +250,7 @@ class WorkoutSetsView(
                 entry = GymSet(
                     exercise=locked,
                     number=last_number,
+                    set_type=data["set_type"],
                     reps=data.get("reps"),
                     weight_kg=data.get("weight_kg"),
                     weight_basis=data.get("weight_basis", ""),

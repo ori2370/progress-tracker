@@ -16,11 +16,17 @@ class TennisFocusForm(forms.ModelForm):
         labels = {
             "title": "What are you working on?",
             "goal": "What do you want to improve?",
+            "end_date": "End date (optional)",
             "target_sessions": "Session target (optional)",
         }
         help_texts = {
-            "title": "For example: backhand consistency or serve placement.",
-            "target_sessions": "Leave blank to track the date range only.",
+            "title": (
+                "For example: backhand consistency or serve placement."
+            ),
+            "end_date": "Leave blank for an ongoing focus.",
+            "target_sessions": (
+                "Leave blank to track sessions without a target."
+            ),
         }
         widgets = {
             "goal": forms.Textarea(attrs={"rows": 3}),

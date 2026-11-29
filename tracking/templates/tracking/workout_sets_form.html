@@ -47,14 +47,24 @@
                 {% if goal_reached %}
                     ✓ All {{ exercise.planned_sets }} planned sets recorded
                 {% else %}
-                    {{ recorded_count }} of {{ exercise.planned_sets }} sets recorded
+                    {{ working_count }} of {{ exercise.planned_sets }} working sets recorded
                 {% endif %}
             </h2>
-
+            {% if warmup_count %}
+                <p class="muted">
+                    {{ warmup_count }} warm-up{{ warmup_count|pluralize }} recorded separately.
+                </p>
+            {% endif %}
             <div class="recorded-set-list">
                 {% for set in recorded_sets %}
                     <div class="recorded-set-line">
-                        <strong>Set {{ set.number }}</strong>
+                        <strong>
+                            {% if set.set_type == "warmup" %}
+                                Warm-up
+                            {% else %}
+                                Set {{ set.number }}
+                            {% endif %}
+                        </strong>
 
                         <span>
                             {% if set.duration_seconds != None %}
@@ -82,7 +92,11 @@
     {% endif %}
 
     {% if set_rows %}
-        <form method="post" id="workout-sets-editor">
+        {{ previous_working_weights|json_script:"previous-working-weights" }}
+        {{ latest_sets_by_type|json_script:"latest-sets-by-type" }}
+                <form method="post"
+              id="workout-sets-editor"
+              data-working-count="{{ working_count }}">
             {% csrf_token %}
             <input type="hidden" name="action" value="save">
 
@@ -111,6 +125,7 @@
             {% if last_recorded_set %}
                 <div id="last-recorded-set"
                      hidden
+                    data-set-type="{{ last_recorded_set.set_type }}"
                      data-reps="{{ last_recorded_set.reps|default_if_none:''|unlocalize }}"
                      data-weight="{{ last_recorded_set.weight_kg|default_if_none:''|unlocalize }}"
                      data-basis="{{ last_recorded_set.weight_basis }}"
@@ -141,14 +156,12 @@
                                             Previous set
                                         </button>
                                     {% endif %}
-                                    {% if field.name == "weight_kg" and row.weight_suggestion %}
+                                    {% if field.name == "weight_kg" %}
                                         <button type="button"
                                                 class="weight-suggestion"
                                                 data-weight-suggestion
-                                                data-weight="{{ row.weight_suggestion.weight_kg|unlocalize }}"
-                                                data-basis="{{ row.weight_suggestion.weight_basis }}">
-                                             Last workout:
-                                            {{ row.weight_suggestion.weight_display }}
+                                                hidden>
+                                            Last workout
                                         </button>
                                     {% endif %}
                                 </div>

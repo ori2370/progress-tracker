@@ -6,7 +6,7 @@ from ..forms.tennis import MatchSetFormSet, TennisSessionForm
 from ..models import MatchSet, TennisSession
 from django.shortcuts import redirect, render
 from django.views import View
-
+from .session_focus import SessionFocusMixin
 from ..forms.tennis import TennisSessionBulkDeleteForm
 
 class TennisSessionListView(LoginRequiredMixin, ListView):
@@ -41,6 +41,7 @@ class TennisSessionListView(LoginRequiredMixin, ListView):
             super()
             .get_queryset()
             .filter(user=self.request.user)
+            .select_related("training_focus")
             .prefetch_related("sets")
         )
 
@@ -61,7 +62,11 @@ class TennisSessionListView(LoginRequiredMixin, ListView):
         return context
 
 
-class TennisSessionCreateView(LoginRequiredMixin, CreateView):
+class TennisSessionCreateView(
+    LoginRequiredMixin,
+    SessionFocusMixin,
+    CreateView,
+):
     model = TennisSession
     form_class = TennisSessionForm
     template_name = "tracking/tennis_session_form.html"
@@ -112,11 +117,14 @@ class TennisSessionCreateView(LoginRequiredMixin, CreateView):
     def form_valid(self, form):
         formset = self.get_set_formset()
 
-        if not formset.is_valid():
-            return self.form_invalid(form)
+        sets_valid = formset.is_valid()
+        focus_valid = self.validate_focus_choice(form)
 
+        if not sets_valid or not focus_valid:
+            return self.form_invalid(form)
         with transaction.atomic():
             form.instance.user = self.request.user
+            form.instance.training_focus = self.save_focus_choice(form)
             response = super().form_valid(form)
 
             count = form.cleaned_data["set_count"]

@@ -1,6 +1,7 @@
 from django.urls import include, path
 from .views.home import HomeView
 from .views.tennis_result import TennisResultUpdateView
+from .views.session_focus import SessionFocusUpdateView
 from .views.focus import (
     TennisFocusCreateView,
     TennisFocusListView,
@@ -53,5 +54,10 @@ urlpatterns = [
         "tennis/<int:pk>/result/",
         TennisResultUpdateView.as_view(),
         name="tennis-result-update",
+    ),
+    path(
+        "tennis/<int:pk>/focus/",
+        SessionFocusUpdateView.as_view(),
+        name="tennis-session-focus",
     ),
 ]

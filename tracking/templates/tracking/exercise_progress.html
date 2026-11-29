@@ -32,7 +32,11 @@
 
             {% for set in previous_performance.sets.all %}
                 <p>
-                    Set {{ set.number }}:
+                    {% if set.set_type == "warmup" %}
+                        Warm-up:
+                    {% else %}
+                        Set {{ set.number }}:
+                    {% endif %}
                     {% if set.duration_seconds != None %}
                         {{ set.duration_display }}
                     {% else %}

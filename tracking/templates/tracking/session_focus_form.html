@@ -1,0 +1,41 @@
+{% extends "tracking/base.html" %}
+{% load static %}
+{% block title %}Edit training focus{% endblock %}
+
+{% block content %}
+    <header class="page-intro">
+        <h1>Training focus</h1>
+        <p class="muted">
+            {{ object.focus }} · {{ object.date|date:"j M Y" }}
+        </p>
+    </header>
+
+    <form method="post" class="card">
+        {% csrf_token %}
+        {{ form.non_field_errors }}
+
+        <div class="form-field">
+            {{ form.training_focus.label_tag }}
+            {{ form.training_focus }}
+            {{ form.training_focus.errors }}
+        </div>
+
+        {% include "tracking/session_focus_fields.html" %}
+
+        <p class="muted">
+            Completed sessions count toward progress when their date
+            falls within the focus period.
+        </p>
+
+        <div class="form-actions">
+            <button type="submit">Save focus</button>
+            <a class="button secondary"
+               href="{% url 'tracking:tennis-list' %}">
+                Cancel
+            </a>
+        </div>
+    </form>
+{% endblock %}
+{% block scripts %}
+    <script src="{% static 'tracking/session_focus.js' %}" defer></script>
+{% endblock %}

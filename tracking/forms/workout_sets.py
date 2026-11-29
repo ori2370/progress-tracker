@@ -4,6 +4,12 @@ from django.forms import BaseFormSet, formset_factory
 from ..models import ExerciseTrackingMode, GymSet
 
 class WorkoutSetRowForm(forms.Form):
+    set_type = forms.ChoiceField(
+        label="Set type",
+        choices=GymSet.SetType.choices,
+        initial=GymSet.SetType.WORKING,
+        required=False,
+    )
     reps = forms.IntegerField(
         min_value=1,
         required=False,
@@ -64,8 +70,13 @@ class WorkoutSetRowForm(forms.Form):
             self.initial.setdefault("weight_basis", default_basis)
     def has_changed(self):
         return any(
-            name != "weight_basis"
+            name not in {"weight_basis", "set_type"}
             for name in self.changed_data
+        )
+    def clean_set_type(self):
+        return (
+            self.cleaned_data.get("set_type")
+            or GymSet.SetType.WORKING
         )
     def clean(self):
         cleaned = super().clean()
