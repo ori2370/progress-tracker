@@ -110,3 +110,9 @@
         </a>
     </article>
 </section>
+<div class="form-actions">
+    <a class="button secondary"
+       href="{% url 'tracking:gym-progress' %}?exercise={{ exercise_definition.pk }}">
+        View progress over time
+    </a>
+</div>

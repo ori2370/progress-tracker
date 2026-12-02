@@ -85,7 +85,12 @@
                        {% endif %}>
                         Exercise catalog
                     </a>
-
+                    <a href="{% url 'tracking:gym-progress' %}"
+                       {% if page == "gym-progress" %}
+                           aria-current="page"
+                       {% endif %}>
+                        Progress
+                    </a>
                     <a href="{% url 'tracking:measurement-list' %}"
                        {% if page == "measurement-list" or page == "measurement-create" or page == "measurement-update" %}
                            aria-current="page"

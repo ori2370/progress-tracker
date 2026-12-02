@@ -4,6 +4,7 @@ from .views.catalog import ExerciseCatalogListView
 from .views.workout_sets import WorkoutSetsView
 from .views.workout_notes import WorkoutExerciseNoteView
 from .views.weight_basis import LegacyExerciseWeightBasisView
+from .views.training_progress import TrainingProgressView
 from .views.workout_exercises import (
     CompletedExerciseInclusionView,
     WorkoutExerciseInclusionView,
@@ -190,5 +191,10 @@ urlpatterns = [
         "workout-exercises/<int:exercise_pk>/weight-basis/",
         LegacyExerciseWeightBasisView.as_view(),
         name="gym-exercise-weight-basis",
+    ),
+        path(
+        "progress/",
+        TrainingProgressView.as_view(),
+        name="gym-progress",
     ),
 ]

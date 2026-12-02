@@ -1,0 +1,111 @@
+{% extends "tracking/base.html" %}
+
+{% block title %}Training progress{% endblock %}
+
+{% block content %}
+    <header class="page-intro">
+        <h1>Training progress</h1>
+        <p class="muted">Your consistency and exercise history.</p>
+    </header>
+
+    <form method="get" class="card training-progress-filter">
+        <div class="form-field">
+            <label for="progress-period">Period</label>
+            <select id="progress-period" name="period">
+                {% for value, label in period_options %}
+                    <option value="{{ value }}"
+                            {% if period == value %}selected{% endif %}>
+                        {{ label }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="form-field">
+            <label for="progress-exercise">Exercise</label>
+            <select id="progress-exercise" name="exercise">
+                <option value="">Overall progress</option>
+                {% for definition in definitions %}
+                    <option value="{{ definition.pk }}"
+                            {% if selected_definition.pk == definition.pk %}selected{% endif %}>
+                        {{ definition }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <button type="submit">Show progress</button>
+    </form>
+
+    <section class="card workout-summary" aria-label="Period summary">
+        <dl class="workout-summary-stats">
+            <div>
+                <dt>
+                    {% if selected_definition %}
+                        Workouts with this exercise
+                    {% else %}
+                        Completed workouts
+                    {% endif %}
+                </dt>
+                <dd>{{ summary.workouts }}</dd>
+            </div>
+
+            <div>
+                <dt>Working sets</dt>
+                <dd>{{ summary.working_sets }}</dd>
+            </div>
+
+            <div>
+                {% if selected_definition %}
+                    {% if summary.is_timed %}
+                        <dt>Working duration (seconds)</dt>
+                        <dd>{{ summary.duration_seconds }}</dd>
+                    {% else %}
+                        <dt>Total working reps</dt>
+                        <dd>{{ summary.reps }}</dd>
+                    {% endif %}
+                {% else %}
+                    <dt>Library exercises trained</dt>
+                    <dd>{{ summary.exercises }}</dd>
+                {% endif %}
+            </div>
+        </dl>
+
+        <p class="muted">
+            {% if selected_definition %}
+                {{ selected_definition }} in the selected period.
+            {% else %}
+                Period totals across your gym workouts.
+            {% endif %}
+            Warm-ups and ongoing workouts are excluded.
+        </p>
+    </section>
+
+    {% if selected_definition %}
+        <header class="page-intro">
+            <h2>{{ selected_definition }}</h2>
+            <p class="muted">
+                Each point shows one workout's heaviest working set,
+                with reps in the results. Bodyweight shows the highest
+                rep count; timed activities show the longest duration.
+                Weight bases are kept separate.
+            </p>
+            <p class="muted">
+                More weight with fewer reps is a different result,
+                not automatically an improvement.
+            </p>
+        </header>
+
+        <div class="training-chart-grid-layout">
+            {% for chart in exercise_charts %}
+                {% include "tracking/progress_chart.html" %}
+            {% empty %}
+                <div class="card">
+                    <p>No completed working sets for this exercise in this period.</p>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        {% include "tracking/progress_chart.html" with chart=weekly_chart %}
+    {% endif %}
+{% endblock %}
