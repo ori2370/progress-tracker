@@ -66,6 +66,9 @@ class ExerciseModeSelect(forms.Select):
             option["attrs"]["data-tracking-mode"] = (
                 value.instance.tracking_mode
             )
+            option["attrs"]["data-duration-only"] = (
+                "true" if value.instance.duration_only else "false"
+            )
 
         return option
 
@@ -115,7 +118,7 @@ class TemplateExerciseForm(forms.ModelForm):
     def __init__(self, *args, template, user, **kwargs):
         super().__init__(*args, **kwargs)
         self.instance.template = template
-
+        self.fields["planned_sets"].required = False
         other_entries = template.exercises.all()
         if self.instance.pk:
             other_entries = other_entries.exclude(pk=self.instance.pk)
@@ -166,7 +169,17 @@ class TemplateExerciseForm(forms.ModelForm):
 
         if not definition:
             return cleaned_data
-
+        if (
+            definition.tracking_mode == ExerciseTrackingMode.DURATION
+            and definition.duration_only
+        ):
+            # Stored for compatibility; duration-only activities ignore set goals.
+            cleaned_data["planned_sets"] = 1
+        elif cleaned_data.get("planned_sets") is None:
+            self.add_error(
+                "planned_sets",
+                "Enter the number of sets or rounds.",
+            )
         if other_entries.filter(definition=definition).exists():
             self.add_error(
                 "definition",

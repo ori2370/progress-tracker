@@ -1,0 +1,19 @@
+<p class="muted">
+    {% if exercise.is_duration_only %}
+        {{ exercise.recorded_duration_display }} recorded
+    {% elif workout.is_in_progress %}
+        {{ exercise.working_set_count }} of
+        {{ exercise.planned_sets }} working sets recorded
+        {% if exercise.warmup_set_count %}
+            · {{ exercise.warmup_set_count }}
+            warm-up{{ exercise.warmup_set_count|pluralize }}
+        {% endif %}
+    {% else %}
+        {{ exercise.working_set_count }}
+        working set{{ exercise.working_set_count|pluralize }}
+        {% if exercise.warmup_set_count %}
+            · {{ exercise.warmup_set_count }}
+            warm-up{{ exercise.warmup_set_count|pluralize }}
+        {% endif %}
+    {% endif %}
+</p>

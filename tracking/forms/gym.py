@@ -56,6 +56,7 @@ class ExerciseDefinitionForm(forms.ModelForm):
         fields = [
             "name",
             "tracking_mode",
+            "duration_only",
             "equipment",
             "notes",
             "video_url",
@@ -65,6 +66,7 @@ class ExerciseDefinitionForm(forms.ModelForm):
         labels = {
             "name": "Exercise name",
             "tracking_mode": "Log using",
+            "duration_only": "Duration only - no set goal",
             "equipment": "Equipment / machine",
             "video_url": "YouTube demonstration",
             "goal_weight_kg": "Goal weight (kg)",
@@ -197,7 +199,10 @@ class GymSetForm(forms.ModelForm):
     def __init__(self, *args, exercise, **kwargs):
         super().__init__(*args, **kwargs)
         self.instance.exercise = exercise
-        self.fields["set_type"].required = False
+        if exercise.is_duration_only:
+            self.fields.pop("set_type")
+        if "set_type" in self.fields:
+            self.fields["set_type"].required = False
         self.is_timed = (
             exercise.tracking_mode == ExerciseTrackingMode.DURATION
         )

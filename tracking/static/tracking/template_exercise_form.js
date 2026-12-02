@@ -13,8 +13,8 @@
 
         wrapper.hidden = !visible;
 
-        wrapper.querySelectorAll("input").forEach(input => {
-            input.disabled = !visible;
+        wrapper.querySelectorAll("input, select, textarea").forEach(control => {
+            control.disabled = !visible;
         });
     };
 
@@ -23,15 +23,22 @@
         const mode = selected?.dataset.trackingMode;
         const timed = mode === "duration";
         const strength = mode === "strength";
+        const durationOnly = (
+            timed && selected?.dataset.durationOnly === "true"
+        );
 
+        setVisible("planned_sets", !durationOnly);
         setVisible("target_reps", strength);
         setVisible("target_minutes", timed);
         setVisible("target_seconds", timed);
 
+        const setsInput = form.querySelector('[name="planned_sets"]');
+        if (setsInput) {
+            setsInput.required = !durationOnly;
+        }
+
         if (setsLabel) {
-            setsLabel.textContent = timed
-                ? "Rounds *"
-                : "Sets *";
+            setsLabel.textContent = timed ? "Rounds *" : "Sets *";
         }
     };
 

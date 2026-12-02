@@ -56,6 +56,8 @@ class WorkoutSetRowForm(forms.Form):
         **kwargs,
     ):
         super().__init__(*args, **kwargs)
+        if exercise.is_duration_only:
+            self.fields.pop("set_type")
         self.is_timed = (
             exercise.tracking_mode == ExerciseTrackingMode.DURATION
         )

@@ -49,6 +49,8 @@ class WorkoutSetsView(
 
     def get_count(self):
         exercise = self.get_exercise()
+        if exercise.is_duration_only:
+            return 1
         remaining = max(
             0,
             exercise.planned_sets
@@ -121,11 +123,22 @@ class WorkoutSetsView(
                     else ""
                 ),
             }
-        working_count = sum(
-            entry.set_type == GymSet.SetType.WORKING
-            for entry in recorded
+        working_count = (
+            sum(
+                entry.set_type == GymSet.SetType.WORKING
+                for entry in recorded
+            )
+            if not exercise.is_duration_only
+            else 0
         )
-        warmup_count = len(recorded) - working_count
+        warmup_count = (
+            sum(
+                entry.set_type == GymSet.SetType.WARMUP
+                for entry in recorded
+            )
+            if not exercise.is_duration_only
+            else 0
+        )
         can_set_legacy_weight_basis = (
             not exercise.workout.is_in_progress
             and bool(recorded)
@@ -161,7 +174,10 @@ class WorkoutSetsView(
             "recorded_count": len(recorded),
             "working_count": working_count,
             "warmup_count": warmup_count,
-            "goal_reached": working_count >= exercise.planned_sets,
+            "goal_reached": (
+                not exercise.is_duration_only
+                and working_count >= exercise.planned_sets
+            ),
             "extra_requested": source.get("extra") == "1",
             "last_recorded_set": recorded[-1] if recorded else None,
             "latest_sets_by_type": latest_sets_by_type,
@@ -194,6 +210,12 @@ class WorkoutSetsView(
         exercise = self.get_exercise()
 
         if request.POST.get("action") == "plan":
+            if exercise.is_duration_only:
+                return self.render_editor(
+                    self.make_formset(),
+                    error="Duration-only activities do not use set goals.",
+                )
+
             plan_form = SetPlanForm(request.POST)
 
             if not plan_form.is_valid():
@@ -250,7 +272,10 @@ class WorkoutSetsView(
                 entry = GymSet(
                     exercise=locked,
                     number=last_number,
-                    set_type=data["set_type"],
+                    set_type=data.get(
+                        "set_type",
+                        GymSet.SetType.WORKING,
+                    ),
                     reps=data.get("reps"),
                     weight_kg=data.get("weight_kg"),
                     weight_basis=data.get("weight_basis", ""),

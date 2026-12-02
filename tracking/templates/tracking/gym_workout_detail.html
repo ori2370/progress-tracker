@@ -142,7 +142,7 @@
                     <article class="card workout-order-row"
                              data-exercise-row
                              data-inclusion="{{ exercise.inclusion }}"
-                             data-complete="{% if exercise.working_set_count >= exercise.planned_sets %}true{% else %}false{% endif %}"
+                             data-complete="{{ exercise.logging_complete|yesno:'true,false' }}"
                              data-order-rank="{{ exercise.position }}"
                              tabindex="0">
 
@@ -165,21 +165,24 @@
                         {% else %}
                             {% with sets=exercise.sets.all %}
                                 {% if sets %}
-                                    <p class="muted">
-                                        {{ exercise.working_set_count }} of {{ exercise.planned_sets }} working sets recorded
-                                        {% if exercise.warmup_set_count %}
-                                            · {{ exercise.warmup_set_count }} warm-up{{ exercise.warmup_set_count|pluralize }}
-                                        {% endif %}
-                                    </p>
+                                    {% include "tracking/workout_exercise_recording_summary.html" %}
 
                                     <details class="workout-set-details">
-                                        <summary>View recorded sets</summary>
+                                        <summary>
+                                            {% if exercise.is_duration_only %}
+                                                View recorded durations
+                                            {% else %}
+                                                View recorded sets
+                                            {% endif %}
+                                        </summary>
 
                                         <div class="recorded-set-list">
                                             {% for set in sets %}
                                                 <div class="recorded-set-line">
                                                     <strong>
-                                                        {% if set.set_type == "warmup" %}
+                                                        {% if exercise.is_duration_only %}
+                                                            Duration {{ forloop.counter }}
+                                                        {% elif set.set_type == "warmup" %}
                                                             Warm-up
                                                         {% else %}
                                                             Set {{ set.number }}
@@ -200,7 +203,13 @@
                                         </div>
                                     </details>
                                 {% else %}
-                                    <p class="muted">No sets recorded yet.</p>
+                                    <p class="muted">
+                                        {% if exercise.is_duration_only %}
+                                            No duration recorded yet.
+                                        {% else %}
+                                            No sets recorded yet.
+                                        {% endif %}
+                                    </p>
                                 {% endif %}
                             {% endwith %}
 
@@ -240,22 +249,24 @@
                     {% if exercise.inclusion == "skipped" %}
                         <span class="exercise-skipped-badge">Skipped</span>
                     {% elif exercise.recorded_set_count %}
-                        <p class="muted">
-                            {{ exercise.working_set_count }}
-                            working set{{ exercise.working_set_count|pluralize }}
-                            {% if exercise.warmup_set_count %}
-                                · {{ exercise.warmup_set_count }} warm-up{{ exercise.warmup_set_count|pluralize }}
-                            {% endif %}
-                        </p>
+                            {% include "tracking/workout_exercise_recording_summary.html" %}
 
                         <details class="workout-set-details">
-                            <summary>View sets and results</summary>
+                            <summary>
+                                {% if exercise.is_duration_only %}
+                                    View recorded durations
+                                {% else %}
+                                    View sets and results
+                                {% endif %}
+                            </summary>
 
                             <div class="recorded-set-list">
                                 {% for set in exercise.sets.all %}
                                     <div class="recorded-set-line">
                                         <strong>
-                                            {% if set.set_type == "warmup" %}
+                                            {% if exercise.is_duration_only %}
+                                                Duration {{ forloop.counter }}
+                                            {% elif set.set_type == "warmup" %}
                                                 Warm-up
                                             {% else %}
                                                 Set {{ set.number }}
@@ -276,7 +287,13 @@
                             </div>
                         </details>
                     {% else %}
-                        <p class="muted">No sets recorded.</p>
+                        <p class="muted">
+                            {% if exercise.is_duration_only %}
+                                No duration recorded yet.
+                            {% else %}
+                                No sets recorded yet.
+                            {% endif %}
+                        </p>
                     {% endif %}
 
                     <div class="form-actions completed-exercise-actions">
@@ -284,6 +301,8 @@
                            href="{% url 'tracking:gym-sets-log' exercise.pk %}">
                             {% if exercise.inclusion == "skipped" %}
                                 Exercise options
+                            {% elif exercise.is_duration_only %}
+                                Manage duration
                             {% else %}
                                 Manage sets
                             {% endif %}

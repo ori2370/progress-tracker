@@ -1,6 +1,6 @@
 from collections import defaultdict
 from datetime import timedelta
-
+from django.db.models import Q
 from django.utils import timezone
 
 from ..models import ExerciseDefinition, GymSet, GymWorkout
@@ -68,9 +68,14 @@ def get_training_progress(user, period="90", definition=None):
         workouts = workouts.filter(date__gte=start)
 
     # Check both owners so an inconsistent link cannot expose another user's data.
+    duration_only_activity = Q(
+        exercise__tracking_mode="duration",
+        exercise__definition__duration_only=True,
+    )
+
     sets = GymSet.objects.filter(
+        Q(set_type=GymSet.SetType.WORKING) | duration_only_activity,
         exercise__workout__in=workouts,
-        set_type=GymSet.SetType.WORKING,
         exercise__inclusion="included",
     ).select_related(
         "exercise__workout",
@@ -96,7 +101,12 @@ def get_training_progress(user, period="90", definition=None):
             if definition is not None
             else workouts.count()
         ),
-        "working_sets": summary_sets.count(),
+        "working_sets": summary_sets.exclude(
+            duration_only_activity,
+        ).count(),
+        "duration_entry_count": summary_sets.filter(
+            duration_only_activity,
+        ).count(),
         "exercises": definitions.count(),
         "reps": sum(
             summary_sets.filter(
@@ -177,7 +187,16 @@ def get_training_progress(user, period="90", definition=None):
 
         for entry in selected_sets:
             workout = entry.exercise.workout
-
+            if entry.exercise.is_duration_only:
+                key = ("activity", workout.pk)
+                previous = best_per_workout.get(key)
+                total = (
+                    (previous[0][0] if previous else 0)
+                    + (entry.duration_seconds or 0)
+                )
+                entry.activity_total = total
+                best_per_workout[key] = ((total,), entry)
+                continue
             if entry.duration_seconds is not None:
                 group = "duration"
                 rank = (entry.duration_seconds,)
@@ -220,7 +239,9 @@ def get_training_progress(user, period="90", definition=None):
             for entry in entries:
                 workout = entry.exercise.workout
                 value = (
-                    entry.duration_seconds
+                    entry.activity_total
+                    if group == "activity"
+                    else entry.duration_seconds
                     if group == "duration"
                     else entry.reps
                     if group == "bodyweight"
@@ -231,10 +252,16 @@ def get_training_progress(user, period="90", definition=None):
                     "date": workout.date,
                     "value": value,
                     "workout": workout,
-                    "result": entry.performance_display,
+                    "result": (
+                        GymSet(duration_seconds=value).duration_display
+                        if group == "activity"
+                        else entry.performance_display
+                    ),
                 })
 
-            if group == "duration":
+            if group == "activity":
+                title, unit = "Total activity duration", "seconds"
+            elif group == "duration":
                 title, unit = "Longest working duration", "seconds"
             elif group == "bodyweight":
                 title, unit = "Bodyweight reps", "reps"

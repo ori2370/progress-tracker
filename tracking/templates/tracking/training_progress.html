@@ -51,8 +51,13 @@
             </div>
 
             <div>
-                <dt>Working sets</dt>
-                <dd>{{ summary.working_sets }}</dd>
+                {% if selected_definition.duration_only %}
+                    <dt>Duration entries</dt>
+                    <dd>{{ summary.duration_entry_count }}</dd>
+                {% else %}
+                    <dt>Working sets</dt>
+                    <dd>{{ summary.working_sets }}</dd>
+                {% endif %}
             </div>
 
             <div>
@@ -85,15 +90,22 @@
         <header class="page-intro">
             <h2>{{ selected_definition }}</h2>
             <p class="muted">
-                Each point shows one workout's heaviest working set,
-                with reps in the results. Bodyweight shows the highest
-                rep count; timed activities show the longest duration.
-                Weight bases are kept separate.
+                {% if selected_definition.duration_only %}
+                    Each point shows the total duration recorded
+                    for this activity in one completed workout.
+                {% else %}
+                    Each point shows one workout's heaviest working set,
+                    with reps in the results. Bodyweight shows the highest
+                    rep count; timed exercises show the longest duration.
+                    Weight bases are kept separate.
+                {% endif %}
             </p>
-            <p class="muted">
-                More weight with fewer reps is a different result,
-                not automatically an improvement.
-            </p>
+            {% if not selected_definition.duration_only %}
+                <p class="muted">
+                    More weight with fewer reps is a different result,
+                    not automatically an improvement.
+                </p>
+            {% endif %}
         </header>
 
         <div class="training-chart-grid-layout">
