@@ -41,24 +41,26 @@ def previous_weight_sets(exercise):
     if previous is None:
         return []
 
+    latest = previous.sets.filter(
+        set_type=GymSet.SetType.WORKING,
+    ).order_by("-number").first()
+
+    if latest is None:
+        return []
+
     known_bases = {
         GymSet.WeightBasis.TOTAL,
         GymSet.WeightBasis.PER_SIDE,
         GymSet.WeightBasis.PER_DUMBBELL,
     }
-    suggestions = []
 
-    working_sets = previous.sets.filter(
-        set_type=GymSet.SetType.WORKING,
-    ).order_by("number")
+    if (
+        latest.weight_kg is None
+        or latest.duration_seconds is not None
+        or latest.weight_basis not in known_bases
+    ):
+        return []
 
-    for working_number, entry in enumerate(working_sets, start=1):
-        if (
-            entry.weight_kg is not None
-            and entry.duration_seconds is None
-            and entry.weight_basis in known_bases
-        ):
-            entry.working_number = working_number
-            suggestions.append(entry)
-
-    return suggestions
+    # Keep the existing view's suggestion-data format.
+    latest.working_number = 1
+    return [latest]

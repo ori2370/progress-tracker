@@ -112,7 +112,6 @@
     }
 
     function updateControls() {
-        let workingNumber = Number(editor.dataset.workingCount || 0);
 
         rows.forEach((row, index) => {
             const values = readRow(row);
@@ -123,10 +122,6 @@
             const isWorking = (
                 (field(row, "set_type")?.value || "working") === "working"
             );
-
-            if (isWorking) {
-                workingNumber += 1;
-            }
 
             if (copy) {
                 const available = (
@@ -152,9 +147,8 @@
 
             if (suggestion) {
                 const match = isWorking
-                    ? previousWeights[String(workingNumber)]
+                    ? previousWeights["1"]
                     : null;
-
                 suggestion.hidden = !match || values.weight !== "";
 
                 if (match) {

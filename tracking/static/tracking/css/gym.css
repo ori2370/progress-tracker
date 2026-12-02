@@ -170,3 +170,109 @@
 #template-editor-form ~ .template-card-actions {
     padding-inline: 1.75rem;
 }
+.training-progress-filter {
+    display: grid;
+    gap: 1rem;
+    align-items: end;
+    margin-bottom: 1rem;
+}
+
+.training-progress-filter .form-field {
+    min-width: 0;
+    margin: 0;
+}
+
+.training-progress-filter button {
+    justify-self: start;
+}
+
+.training-chart-grid-layout {
+    display: grid;
+    gap: 1rem;
+}
+
+.training-chart-card {
+    min-width: 0;
+}
+
+.training-chart {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin-top: 1rem;
+    overflow: visible;
+}
+
+.training-chart text {
+    fill: #52647a;
+    font-family: inherit;
+    font-size: 14px;
+}
+
+.training-chart-axis {
+    stroke: var(--border);
+    stroke-width: 1.5;
+}
+
+.training-chart-grid {
+    stroke: var(--border);
+    stroke-dasharray: 4 5;
+}
+
+.training-chart-line {
+    fill: none;
+    stroke: #155e4b;
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.training-chart-point {
+    fill: #155e4b;
+    stroke: var(--surface, #fff);
+    stroke-width: 2;
+}
+
+.training-chart a:focus .training-chart-point,
+.training-chart a:hover .training-chart-point {
+    fill: #247d65;
+    stroke: #155e4b;
+}
+
+.training-results {
+    display: grid;
+    gap: 0.75rem;
+    margin-top: 1rem;
+}
+
+.training-result {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid var(--border);
+}
+
+@media (min-width: 45rem) {
+    .training-progress-filter {
+        grid-template-columns: 1fr 2fr auto;
+    }
+
+    .training-chart-grid-layout {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+.training-rep-trend {
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border);
+}
+
+.training-rep-trend h3 {
+    margin: 0;
+}
+
+.training-rep-trend .training-chart {
+    margin-top: 0.5rem;
+}

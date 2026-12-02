@@ -1,0 +1,50 @@
+<svg class="training-chart"
+     viewBox="0 0 620 230"
+     role="img"
+     aria-label="{{ chart.title }} in {{ chart.unit }}">
+    <line x1="48" y1="30" x2="48" y2="190"
+          class="training-chart-axis"/>
+    <line x1="48" y1="190" x2="592" y2="190"
+          class="training-chart-axis"/>
+    <line x1="48" y1="30" x2="592" y2="30"
+          class="training-chart-grid"/>
+
+    <text x="40" y="35" text-anchor="end">{{ chart.maximum }}</text>
+    <text x="40" y="195" text-anchor="end">0</text>
+    <text x="48" y="218">
+        {{ chart.first_date|date:"j M y" }}
+    </text>
+    <text x="592" y="218" text-anchor="end">
+        {{ chart.last_date|date:"j M y" }}
+    </text>
+
+    <polyline points="{{ chart.line }}"
+              class="training-chart-line"/>
+
+    {% for point in chart.points %}
+        {% if point.workout %}
+            <a href="{% url 'tracking:gym-workout-detail' point.workout.pk %}"
+               aria-label="{{ point.date|date:'j M Y' }}: {{ point.result }}">
+                <circle cx="{{ point.x }}"
+                        cy="{{ point.y }}"
+                        r="7"
+                        class="training-chart-point">
+                    <title>
+                        {{ point.date|date:"j M Y" }}: {{ point.result }}
+                    </title>
+                </circle>
+            </a>
+        {% else %}
+            <circle cx="{{ point.x }}"
+                    cy="{{ point.y }}"
+                    r="4"
+                    class="training-chart-point">
+                <title>
+                    Week of {{ point.date|date:"j M Y" }}:
+                    {{ point.value }} {{ chart.unit }}
+                    {% if point.is_current_week %}(so far){% endif %}
+                </title>
+            </circle>
+        {% endif %}
+    {% endfor %}
+</svg>

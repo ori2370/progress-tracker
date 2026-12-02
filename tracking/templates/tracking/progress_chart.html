@@ -1,0 +1,38 @@
+{% load l10n %}
+
+<article class="card training-chart-card">
+    <h2>{{ chart.title }}</h2>
+
+    {% include "tracking/progress_plot.html" with chart=chart only %}
+
+    <p class="muted">{{ chart.unit|capfirst }}</p>
+    {% if chart.rep_chart %}
+        <div class="training-rep-trend">
+            <h3>{{ chart.rep_chart.title }}</h3>
+            {% include "tracking/progress_plot.html" with chart=chart.rep_chart only %}
+        </div>
+    {% endif %}
+    <details class="workout-set-details">
+        <summary>View results</summary>
+        <div class="training-results">
+            {% for point in chart.points %}
+                <div class="training-result">
+                    {% if point.workout %}
+                        <a href="{% url 'tracking:gym-workout-detail' point.workout.pk %}">
+                            {{ point.date|date:"j M Y" }}
+                        </a>
+                        <span>{{ point.result }}</span>
+                    {% else %}
+                        <span>
+                            Week of {{ point.date|date:"j M Y" }}
+                            {% if point.is_current_week %}
+                                · So far
+                            {% endif %}
+                        </span>
+                        <span>{{ point.value }} workouts</span>
+                    {% endif %}
+                </div>
+            {% endfor %}
+        </div>
+    </details>
+</article>
