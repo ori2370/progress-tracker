@@ -22,7 +22,7 @@
     {% include "tracking/workout_exercise_note.html" %}
     {% include "tracking/completed_exercise_options.html" %}
     {% include "tracking/legacy_weight_basis.html" %}
-    {% if not recorded_sets %}
+    {% if not recorded_sets and not exercise.is_duration_only %}
         <form method="post" class="card">
             {% csrf_token %}
             <input type="hidden" name="action" value="plan">
@@ -44,7 +44,9 @@
     {% if recorded_sets %}
         <section class="card" aria-labelledby="recorded-sets-heading">
             <h2 id="recorded-sets-heading">
-                {% if goal_reached %}
+                {% if exercise.is_duration_only %}
+                    {{ exercise.recorded_duration_display }} recorded
+                {% elif goal_reached %}
                     ✓ All {{ exercise.planned_sets }} planned sets recorded
                 {% else %}
                     {{ working_count }} of {{ exercise.planned_sets }} working sets recorded
@@ -59,7 +61,9 @@
                 {% for set in recorded_sets %}
                     <div class="recorded-set-line">
                         <strong>
-                            {% if set.set_type == "warmup" %}
+                            {% if exercise.is_duration_only %}
+                                Duration {{ forloop.counter }}
+                            {% elif set.set_type == "warmup" %}
                                 Warm-up
                             {% else %}
                                 Set {{ set.number }}
@@ -96,7 +100,8 @@
         {{ latest_sets_by_type|json_script:"latest-sets-by-type" }}
                 <form method="post"
               id="workout-sets-editor"
-              data-working-count="{{ working_count }}">
+              data-working-count="{{ working_count }}"
+              data-duration-only="{{ exercise.is_duration_only|yesno:'true,false' }}">
             {% csrf_token %}
             <input type="hidden" name="action" value="save">
 
@@ -110,16 +115,22 @@
             {% if editor_error %}
                 <p role="alert">{{ editor_error }}</p>
             {% endif %}
-
-            {% if extra_requested %}
+            {% if exercise.is_duration_only %}
+                <h2>Log duration</h2>
+            {% elif extra_requested %}
                 <h2>Additional set</h2>
             {% else %}
                 <h2>Remaining sets</h2>
             {% endif %}
 
             <p class="muted">
-                Fill only the sets you have performed.
-                Empty rows are not recorded.
+                {% if exercise.is_duration_only %}
+                    Record additional time spent on this activity.
+                    It does not count as a working set.
+                {% else %}
+                    Fill only the sets you have performed.
+                    Empty rows are not recorded.
+                {% endif %}
             </p>
 
             {% if last_recorded_set %}
@@ -136,7 +147,13 @@
             <div class="session-list">
                 {% for row in set_rows %}
                     <fieldset class="card workout-set-row">
-                        <legend>Set {{ row.number }}</legend>
+                        <legend>
+                            {% if exercise.is_duration_only %}
+                                Duration
+                            {% else %}
+                                Set {{ row.number }}
+                            {% endif %}
+                        </legend>
 
                         {{ row.form.non_field_errors }}
 
@@ -177,7 +194,13 @@
             </div>
 
             <div class="form-actions">
-                <button type="submit">Save filled sets</button>
+                <button type="submit">
+                    {% if exercise.is_duration_only %}
+                        Save duration
+                    {% else %}
+                        Save filled sets
+                    {% endif %}
+                </button>
 
                 {% if extra_requested %}
                     <a class="button secondary"

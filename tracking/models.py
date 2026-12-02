@@ -268,6 +268,13 @@ class ExerciseDefinition(models.Model):
         choices=ExerciseTrackingMode.choices,
         default=ExerciseTrackingMode.STRENGTH,
     )
+    duration_only = models.BooleanField(
+        default=False,
+        help_text=(
+            "Record duration without a set goal or working-set count. "
+            "Applies to linked past and future workouts."
+        ),
+    )
     equipment = models.CharField(
         max_length=150,
         blank=True,
@@ -329,7 +336,13 @@ class ExerciseDefinition(models.Model):
 
     def clean(self):
         super().clean()
-
+        if (
+            self.duration_only
+            and self.tracking_mode != ExerciseTrackingMode.DURATION
+        ):
+            raise ValidationError({
+                "duration_only": "Choose duration logging for this option."
+            })
         if (self.goal_weight_kg is None) != (self.goal_reps is None):
             raise ValidationError(
                 "For a goal, enter both weight and reps, or leave both blank."
@@ -426,6 +439,27 @@ class GymExercise(models.Model):
                     "definition": "Choose an exercise from your own library."
                 })
 
+    @property
+    def is_duration_only(self):
+        return (
+            self.tracking_mode == ExerciseTrackingMode.DURATION
+            and self.definition_id is not None
+            and self.definition.duration_only
+        )
+
+    @property
+    def recorded_duration_display(self):
+        total = sum(
+            entry.duration_seconds or 0
+            for entry in self.sets.all()
+        )
+        minutes, seconds = divmod(total, 60)
+
+        if minutes and seconds:
+            return f"{minutes} min {seconds} sec"
+        if minutes:
+            return f"{minutes} min"
+        return f"{seconds} sec"
     def __str__(self):
         return self.name
 

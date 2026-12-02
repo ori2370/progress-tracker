@@ -136,9 +136,11 @@
                 copy.hidden = !available || isComplete(values, timed);
 
                 if (available) {
-                    const label = isWorking
-                        ? "Previous working set"
-                        : "Previous warm-up";
+                    const label = editor.dataset.durationOnly === "true"
+                        ? "Previous duration"
+                        : isWorking
+                            ? "Previous working set"
+                            : "Previous warm-up";
 
                     copy.textContent =
                         `${label}: ${describe(previous, timed)}`;

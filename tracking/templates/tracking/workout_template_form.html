@@ -88,19 +88,7 @@
                                 </h3>
 
                                 <p>
-                                    {% if entry.definition.tracking_mode == "duration" %}
-                                        {{ entry.planned_sets }} round{{ entry.planned_sets|pluralize }}
-                                        {% if entry.target_duration_seconds %}
-                                            × {{ entry.target_duration_display }}
-                                        {% else %}
-                                            · No duration target
-                                        {% endif %}
-                                    {% else %}
-                                        {{ entry.planned_sets }} set{{ entry.planned_sets|pluralize }}
-                                        {% if entry.target_reps %}
-                                            × {{ entry.target_reps }} reps
-                                        {% endif %}
-                                    {% endif %}
+                                    {% include "tracking/template_exercise_target.html" with entry=entry only %}
                                 </p>
                             </div>
 

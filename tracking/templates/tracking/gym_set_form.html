@@ -89,7 +89,9 @@
             {% for set in recorded_sets %}
                 <article class="card">
                     <h3>
-                        {% if set.set_type == "warmup" %}
+                        {% if exercise.is_duration_only %}
+                            Duration entry {{ forloop.counter }}
+                        {% elif set.set_type == "warmup" %}
                             Warm-up
                         {% elif exercise.tracking_mode == "duration" %}
                             Duration entry {{ set.number }}

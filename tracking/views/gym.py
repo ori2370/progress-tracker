@@ -219,12 +219,12 @@ class GymWorkoutDetailView(OwnedGymDataMixin, DetailView):
 
     def get_queryset(self):
         return super().get_queryset().prefetch_related(
-            "exercises__sets"
+            "exercises__sets",
+            "exercises__definition",
         )
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        exercises = list(self.object.exercises.all())
 
         recorded_exercises = 0
         working_sets = 0
@@ -232,16 +232,26 @@ class GymWorkoutDetailView(OwnedGymDataMixin, DetailView):
         skipped_exercises = 0
         visible_exercises = []
 
-        for exercise in exercises:
-            sets = list(exercise.sets.all())
-            exercise.recorded_set_count = len(sets)
-            exercise.working_set_count = sum(
-                entry.set_type == GymSet.SetType.WORKING
-                for entry in sets
-            )
-            exercise.warmup_set_count = (
-                len(sets) - exercise.working_set_count
-            )
+        for exercise in self.object.exercises.all():
+            entries = list(exercise.sets.all())
+            exercise.recorded_set_count = len(entries)
+
+            if exercise.is_duration_only:
+                exercise.working_set_count = 0
+                exercise.warmup_set_count = 0
+                exercise.logging_complete = bool(entries)
+            else:
+                exercise.working_set_count = sum(
+                    entry.set_type == GymSet.SetType.WORKING
+                    for entry in entries
+                )
+                exercise.warmup_set_count = sum(
+                    entry.set_type == GymSet.SetType.WARMUP
+                    for entry in entries
+                )
+                exercise.logging_complete = (
+                    exercise.working_set_count >= exercise.planned_sets
+                )
 
             if exercise.inclusion == "omitted":
                 continue
@@ -250,7 +260,7 @@ class GymWorkoutDetailView(OwnedGymDataMixin, DetailView):
             working_sets += exercise.working_set_count
             warmup_sets += exercise.warmup_set_count
 
-            if sets:
+            if entries:
                 recorded_exercises += 1
 
             if exercise.inclusion == "skipped":
@@ -265,7 +275,6 @@ class GymWorkoutDetailView(OwnedGymDataMixin, DetailView):
         })
 
         return context
-
 
 class GymWorkoutFromTemplateView(OwnedGymDataMixin, CreateView):
     model = GymWorkout
