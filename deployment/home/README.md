@@ -42,6 +42,29 @@ settings. Do not overwrite the private environment file with the example.
 The example image name is progress-tracker:home. Release-specific image tags
 are recommended for subsequent updates.
 
+### Optional machine-specific Compose override
+
+The home deployment supports an optional local Compose override at `~/.config/progress-tracker/home.override.yml`.
+
+When present, `compose.sh` automatically loads it after the standard deployment configuration. This applies to both manual commands and automated updates.
+
+For example, to allow access through both LAN and Tailscale without requiring the Tailscale interface to be available during container startup:
+
+```yaml
+services:
+  web:
+    ports: !override
+      - "${APP_PORT:-18743}:8000"
+```
+
+This publishes the application on all host interfaces. Ensure that network access is appropriately restricted and that `DJANGO_ALLOWED_HOSTS` includes the intended addresses.
+
+Without a local override, the default restrictive port bindings remain unchanged.
+
+An alternative override file can be specified using the `TRACKER_OVERRIDE_FILE` environment variable.
+
+Keep machine-specific configuration and secrets outside the Git repository.
+
 ## First deployment
 
 Run from the repository root:
