@@ -1,0 +1,228 @@
+from datetime import timedelta
+from decimal import Decimal
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.utils import timezone
+
+from tracking.models import (
+    ExerciseDefinition,
+    GymExercise,
+    GymSet,
+    GymWorkout,
+)
+from tracking.services.weight_progression import (
+    should_suggest_weight_increase,
+)
+
+
+class WeightProgressionTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username="progression-user",
+            password="test-password",
+        )
+        self.definition = ExerciseDefinition.objects.create(
+            user=self.user,
+            name="Leg press",
+            goal_weight_kg=Decimal("50.00"),
+            goal_weight_basis="total",
+            goal_reps=8,
+            weight_progression_enabled=True,
+        )
+        self.today = timezone.localdate()
+        workout = GymWorkout.objects.create(
+            user=self.user,
+            title="Current workout",
+            date=self.today,
+        )
+        self.current = GymExercise.objects.create(
+            workout=workout,
+            definition=self.definition,
+            name="Leg press",
+            position=1,
+            planned_sets=3,
+        )
+
+    def add_history(
+        self,
+        days_ago,
+        *,
+        count=3,
+        reps=8,
+        weight="50.00",
+        basis="total",
+        inclusion="included",
+    ):
+        workout = GymWorkout.objects.create(
+            user=self.user,
+            title="Previous workout",
+            date=self.today - timedelta(days=days_ago),
+        )
+        exercise = GymExercise.objects.create(
+            workout=workout,
+            definition=self.definition,
+            name="Leg press",
+            position=1,
+            planned_sets=3,
+            inclusion=inclusion,
+        )
+
+        for number in range(1, count + 1):
+            GymSet.objects.create(
+                exercise=exercise,
+                number=number,
+                reps=reps,
+                weight_kg=Decimal(weight),
+                weight_basis=basis,
+                set_type=GymSet.SetType.WORKING,
+            )
+
+        return exercise
+
+    def add_qualifying_history(self):
+        return [
+            self.add_history(days)
+            for days in (3, 2, 1)
+        ]
+
+    def test_three_qualifying_workouts_show_hint(self):
+        self.add_qualifying_history()
+
+        self.assertTrue(
+            should_suggest_weight_increase(self.current)
+        )
+
+    def test_two_workouts_are_not_enough(self):
+        self.add_history(2)
+        self.add_history(1)
+
+        self.assertFalse(
+            should_suggest_weight_increase(self.current)
+        )
+
+    def test_hints_are_optional(self):
+        self.add_qualifying_history()
+        self.definition.weight_progression_enabled = False
+
+        self.assertFalse(
+            should_suggest_weight_increase(self.current)
+        )
+
+    def test_incomplete_workout_breaks_streak(self):
+        history = self.add_qualifying_history()
+        history[-1].sets.filter(number=3).delete()
+
+        # An older qualifying workout must not replace the incomplete one.
+        self.add_history(4)
+
+        self.assertFalse(
+            should_suggest_weight_increase(self.current)
+        )
+
+    def test_warmup_does_not_count_towards_planned_sets(self):
+        history = self.add_qualifying_history()
+        history[-1].sets.filter(number=3).update(
+            set_type=GymSet.SetType.WARMUP,
+        )
+
+        self.assertFalse(
+            should_suggest_weight_increase(self.current)
+        )
+
+    def test_lighter_warmup_does_not_disqualify_workout(self):
+        history = self.add_qualifying_history()
+        GymSet.objects.create(
+            exercise=history[-1],
+            number=4,
+            reps=5,
+            weight_kg=Decimal("20.00"),
+            weight_basis="total",
+            set_type=GymSet.SetType.WARMUP,
+        )
+
+        self.assertTrue(
+            should_suggest_weight_increase(self.current)
+        )
+
+    def test_low_reps_or_different_basis_break_streak(self):
+        history = self.add_qualifying_history()
+        recorded = history[-1].sets.get(number=3)
+
+        recorded.reps = 7
+        recorded.save(update_fields=["reps"])
+
+        self.assertFalse(
+            should_suggest_weight_increase(self.current)
+        )
+
+        for basis in ("per_side", ""):
+            with self.subTest(basis=basis):
+                recorded.reps = 8
+                recorded.weight_basis = basis
+                recorded.save(
+                    update_fields=["reps", "weight_basis"]
+                )
+
+                self.assertFalse(
+                    should_suggest_weight_increase(self.current)
+                )
+
+    def test_changing_goal_weight_resets_qualification(self):
+        self.add_qualifying_history()
+        self.definition.goal_weight_kg = Decimal("55.00")
+
+        self.assertFalse(
+            should_suggest_weight_increase(self.current)
+        )
+
+    def test_skipped_or_omitted_exercise_breaks_streak(self):
+        self.add_history(4)
+        self.add_history(3)
+        self.add_history(2)
+        latest = self.add_history(1, count=0)
+
+        for inclusion in ("skipped", "omitted"):
+            with self.subTest(inclusion=inclusion):
+                latest.inclusion = inclusion
+                latest.save(update_fields=["inclusion"])
+
+                self.assertFalse(
+                    should_suggest_weight_increase(self.current)
+                )
+
+    def test_ongoing_future_and_other_user_workouts_are_ignored(self):
+        self.add_qualifying_history()
+
+        ongoing = self.add_history(1, count=0)
+        ongoing.workout.status = GymWorkout.Status.IN_PROGRESS
+        ongoing.workout.started_at = timezone.now()
+        ongoing.workout.save(
+            update_fields=["status", "started_at"]
+        )
+
+        self.add_history(-1, count=0)
+
+        other_user = get_user_model().objects.create_user(
+            username="another-progression-user",
+            password="test-password",
+        )
+        other_definition = ExerciseDefinition.objects.create(
+            user=other_user,
+            name="Leg press",
+        )
+        other_workout = GymWorkout.objects.create(
+            user=other_user,
+            title="Other user's workout",
+            date=self.today - timedelta(days=1),
+        )
+        GymExercise.objects.create(
+            workout=other_workout,
+            definition=other_definition,
+            name="Leg press",
+            position=1,
+        )
+
+        self.assertTrue(
+            should_suggest_weight_increase(self.current)
+        )

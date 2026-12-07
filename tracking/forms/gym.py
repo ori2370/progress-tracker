@@ -61,7 +61,9 @@ class ExerciseDefinitionForm(forms.ModelForm):
             "notes",
             "video_url",
             "goal_weight_kg",
+            "goal_weight_basis",
             "goal_reps",
+            "weight_progression_enabled",
         ]
         labels = {
             "name": "Exercise name",
@@ -70,7 +72,9 @@ class ExerciseDefinitionForm(forms.ModelForm):
             "equipment": "Equipment / machine",
             "video_url": "YouTube demonstration",
             "goal_weight_kg": "Goal weight (kg)",
+            "goal_weight_basis": "Goal weight basis",
             "goal_reps": "Goal reps",
+            "weight_progression_enabled": "Show weight-increase hints",
         }
         help_texts = {
             "equipment": "Useful for distinguishing different machines.",

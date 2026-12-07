@@ -98,11 +98,22 @@
             <p>
                 <strong>
                     {{ exercise_definition.goal_weight_kg }} kg
+                    {% if exercise_definition.goal_weight_basis %}
+                        ({{ exercise_definition.get_goal_weight_basis_display }})
+                    {% endif %}
                     × {{ exercise_definition.goal_reps }} reps
                 </strong>
             </p>
         {% else %}
             <p class="muted">No goal set yet.</p>
+        {% endif %}
+
+        {% if suggest_weight_increase %}
+            <p>
+                <strong>Consider increasing the weight.</strong>
+                Your goal was met in your last three completed workouts
+                with this exercise.
+            </p>
         {% endif %}
 
         <a href="{% url 'tracking:exercise-update' exercise_definition.pk %}">
