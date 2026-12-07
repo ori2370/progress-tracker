@@ -1,0 +1,9 @@
+{
+	auto_https disable_redirects
+}
+
+{$TRACKER_HTTPS_ADDRESSES} {
+	tls internal
+
+	reverse_proxy web:8000
+}
