@@ -28,7 +28,14 @@ CSRF_TRUSTED_ORIGINS = [
     ).split(",")
     if origin.strip()
 ]
+# Enable only when direct access is restricted to a trusted reverse proxy.
+if os.environ.get("DJANGO_TRUST_PROXY_HTTPS", "false").lower() == "true":
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
+SESSION_COOKIE_SECURE = (
+    os.environ.get("DJANGO_SECURE_COOKIES", "false").lower() == "true"
+)
+CSRF_COOKIE_SECURE = SESSION_COOKIE_SECURE
 
 # Application definition
 

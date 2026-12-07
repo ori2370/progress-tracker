@@ -1,0 +1,34 @@
+services:
+  web:
+    environment:
+      YOUTUBE_API_KEY: ${YOUTUBE_API_KEY:-}
+      DJANGO_TRUST_PROXY_HTTPS: "true"
+      DJANGO_SECURE_COOKIES: "true"
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:?Configure allowed hosts}
+      DJANGO_CSRF_TRUSTED_ORIGINS: ${DJANGO_CSRF_TRUSTED_ORIGINS:?Configure HTTPS origins}
+    ports: !override
+      - "127.0.0.1:${APP_PORT:-18743}:8000"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      TRACKER_HTTPS_ADDRESSES: ${TRACKER_HTTPS_ADDRESSES:?Configure HTTPS addresses}
+    ports:
+      - "443:443"
+    volumes:
+      - ./home/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      web:
+        condition: service_healthy
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  caddy_data:
+  caddy_config:
