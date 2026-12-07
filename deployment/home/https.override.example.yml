@@ -7,15 +7,17 @@ services:
       DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:?Configure allowed hosts}
       DJANGO_CSRF_TRUSTED_ORIGINS: ${DJANGO_CSRF_TRUSTED_ORIGINS:?Configure HTTPS origins}
     ports: !override
-      - "127.0.0.1:${APP_PORT:-18743}:8000"
+      - "127.0.0.1:${APP_PORT:-18742}:8000"
 
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
     environment:
       TRACKER_HTTPS_ADDRESSES: ${TRACKER_HTTPS_ADDRESSES:?Configure HTTPS addresses}
+      TRACKER_TLS_DEFAULT_NAME: ${TRACKER_TLS_DEFAULT_NAME:?Configure the default TLS host}
     ports:
       - "443:443"
+      - "18743:8080"
     volumes:
       - ./home/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
