@@ -1,9 +1,21 @@
 {
 	auto_https disable_redirects
+	default_sni {$TRACKER_TLS_DEFAULT_NAME}
 }
 
 {$TRACKER_HTTPS_ADDRESSES} {
 	tls internal
-
 	reverse_proxy web:8000
+}
+
+http://:8080 {
+	@health path /health/live/ /health/ready/
+
+	handle @health {
+		reverse_proxy web:8000
+	}
+
+	handle {
+		respond "Use HTTPS to access Progress Tracker." 404
+	}
 }
