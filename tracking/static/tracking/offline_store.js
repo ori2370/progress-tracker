@@ -113,10 +113,35 @@
                 throw new Error("Unsupported offline download.");
             }
 
-            await write(
-                "snapshots",
-                String(snapshot.account.id),
-                snapshot,
+            const account = String(snapshot.account.id);
+
+            await transact(
+                ["snapshots", "operations"],
+                "readwrite",
+                (transaction, finish, fail) => {
+                    const request = transaction
+                        .objectStore("operations")
+                        .getAll();
+
+                    request.onsuccess = () => {
+                        const hasPending = request.result.some(
+                            entry => entry.account_id === account,
+                        );
+
+                        if (hasPending) {
+                            fail(new Error(
+                                "Sync pending entries before refreshing "
+                                + "the offline download.",
+                            ));
+                            return;
+                        }
+
+                        transaction.objectStore("snapshots").put(
+                            snapshot,
+                            account,
+                        );
+                    };
+                },
             );
         },
 

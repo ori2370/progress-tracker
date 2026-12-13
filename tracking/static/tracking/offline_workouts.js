@@ -3,7 +3,10 @@
     if (!root) return;
 
     const store = globalThis.PTOfflineStore;
-    let workoutId = null;
+    const workoutRoute = location.pathname.match(
+        /^\/gym\/workouts\/(\d+)\/$/,
+    );
+    let workoutId = workoutRoute ? Number(workoutRoute[1]) : null;
     let exerciseId = null;
     let rendering = 0;
 

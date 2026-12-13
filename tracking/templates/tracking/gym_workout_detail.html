@@ -55,7 +55,18 @@
             </details>
         </div>
     </header>
-
+    {% if workout.is_in_progress %}
+        <p id="workout-offline-status"
+           class="muted"
+           role="status"
+           aria-live="polite"
+           data-account-id="{{ request.user.pk }}"
+           data-workout-id="{{ workout.pk }}"
+           data-worker-url="{% url 'tracking:offline-worker' %}"
+           data-snapshot-url="{% url 'tracking:gym-offline-snapshot' %}">
+            Preparing offline access…
+        </p>
+    {% endif %}
     <section class="card workout-summary"
              aria-label="Workout summary">
         <div class="workout-summary-heading">
@@ -320,6 +331,8 @@
 
 {% block scripts %}
     {% if workout.is_in_progress %}
+        <script src="{% static 'tracking/offline_store.js' %}" defer></script>
+        <script src="{% static 'tracking/offline_workout_prepare.js' %}" defer></script>
         <script src="{% static 'tracking/workout_editor.js' %}" defer></script>
         <script src="{% static 'tracking/workout_exercise_actions.js' %}" defer></script>
 

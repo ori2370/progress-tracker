@@ -1,5 +1,5 @@
 //{% load static %}
-const CACHE_NAME = "progress-tracker-offline-shell-v4";
+const CACHE_NAME = "progress-tracker-offline-shell-v6";
 const CACHE_PREFIX = "progress-tracker-offline-shell-";
 
 const OFFLINE_URL = "{% url 'tracking:gym-offline' %}";
@@ -71,29 +71,63 @@ self.addEventListener("fetch", event => {
     }
 
     if (request.method !== "GET") return;
+    const isWorkoutNavigation = (
+        request.mode === "navigate"
+        && /^\/gym\/workouts\/\d+\/$/.test(url.pathname)
+    );
 
+    if (isWorkoutNavigation) {
+        event.respondWith((async () => {
+            try {
+                const response = await fetch(request, {
+                    signal: AbortSignal.timeout(5000),
+                });
+
+                if (response.status < 500) return response;
+            } catch (error) {
+                // A network failure opens the public shell with local data.
+            }
+
+            const cache = await caches.open(CACHE_NAME);
+            const shell = await cache.match(OFFLINE_URL);
+
+            return shell || new Response(
+                "This device has not finished preparing offline access.",
+                {
+                    status: 503,
+                    headers: { "Content-Type": "text/plain" },
+                },
+            );
+        })());
+
+        return;
+    }
     // Never cache account APIs or other authenticated HTML pages.
     if (!assetURLs.has(url.href)) return;
 
     event.respondWith((async () => {
         const cache = await caches.open(CACHE_NAME);
+        const saved = await cache.match(request);
+
+        if (saved) return saved;
 
         try {
-            const response = await fetch(request);
+            const response = await fetch(request, {
+                signal: AbortSignal.timeout(8000),
+            });
 
             if (response.ok && response.type === "basic") {
-                await cache.put(request, response.clone()).catch(() => {});
+                await cache.put(request, response.clone());
             }
 
             return response;
         } catch (error) {
-            const saved = await cache.match(request);
-            return saved || new Response(
+            return new Response(
                 "Offline preparation is incomplete. Reconnect and try again.",
                 {
                     status: 503,
                     headers: { "Content-Type": "text/plain" },
-                }
+                },
             );
         }
     })());
