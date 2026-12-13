@@ -118,7 +118,7 @@
             const timed = Boolean(field(row, "minutes"));
             const previous = previousValues(index);
             const copy = row.querySelector("[data-copy-previous]");
-            const suggestion = row.querySelector("[data-weight-suggestion]");
+            const suggestions = row.querySelector("[data-weight-suggestions]");
             const isWorking = (
                 (field(row, "set_type")?.value || "working") === "working"
             );
@@ -147,21 +147,12 @@
                 }
             }
 
-            if (suggestion) {
-                const match = isWorking
-                    ? previousWeights["1"]
-                    : null;
-                suggestion.hidden = !match || values.weight !== "";
-
-                if (match) {
-                    suggestion.dataset.weight = match.weight;
-                    suggestion.dataset.basis = match.basis;
-                    suggestion.textContent =
-                        `Last workout: ${match.display}`;
-                } else {
-                    delete suggestion.dataset.weight;
-                    delete suggestion.dataset.basis;
-                }
+            if (suggestions) {
+                suggestions.hidden = (
+                    !isWorking
+                    || values.weight !== ""
+                    || !suggestions.querySelector("[data-weight-suggestion]")
+                );
             }
         });
     }
@@ -175,6 +166,26 @@
     }
 
     rows.forEach((row, index) => {
+        const suggestions = row.querySelector("[data-weight-suggestions]");
+
+        if (suggestions) {
+            Object.values(previousWeights).forEach(match => {
+                const button = document.createElement("button");
+                button.type = "button";
+                button.className = "weight-suggestion";
+                button.dataset.weightSuggestion = "";
+                button.dataset.weight = match.weight;
+                button.dataset.basis = match.basis;
+                button.textContent =
+                    `${match.display} (${match.reps} reps)`;
+                button.setAttribute(
+                    "aria-label",
+                    `Last workout: ${match.display} (${match.reps} reps)`
+                );
+                suggestions.querySelector("[data-weight-options]").append(button);
+            });
+        }
+
         row.addEventListener("input", updateControls);
         row.addEventListener("change", updateControls);
         const basis = field(row, "weight_basis");
@@ -214,23 +225,24 @@
             }
         );
 
-        row.querySelector("[data-weight-suggestion]")?.addEventListener(
-            "click",
-            event => {
-                const button = event.currentTarget;
-                if (!button.dataset.weight || !button.dataset.basis) return;
+        suggestions?.addEventListener("click", event => {
+            const button = event.target.closest(
+                "button[data-weight-suggestion]"
+            );
 
-                setValue(row, "weight_kg", button.dataset.weight);
-                setValue(row, "weight_basis", button.dataset.basis);
-                explicitBasis.add(row);
-                inheritBasis(index, button.dataset.basis);
+            if (!button || !suggestions.contains(button)) return;
+            if (!button.dataset.weight || !button.dataset.basis) return;
 
-                row.querySelector("[data-copy-feedback]").textContent =
-                    "Last workout's weight selected. Reps are unchanged.";
+            setValue(row, "weight_kg", button.dataset.weight);
+            setValue(row, "weight_basis", button.dataset.basis);
+            explicitBasis.add(row);
+            inheritBasis(index, button.dataset.basis);
 
-                updateControls();
-            }
-        );
+            row.querySelector("[data-copy-feedback]").textContent =
+                "Last workout's weight selected. Reps are unchanged.";
+
+            updateControls();
+        });
     });
 
     updateControls();

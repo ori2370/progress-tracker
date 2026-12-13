@@ -86,7 +86,10 @@ class WorkoutSetsView(
         return WorkoutSetFormSet(
             data=(
                 self.request.POST
-                if self.request.method == "POST"
+                if (
+                    self.request.method == "POST"
+                    and self.request.POST.get("action") != "plan"
+                )
                 else None
             ),
             initial=[{} for _ in range(self.get_count())],
@@ -194,12 +197,13 @@ class WorkoutSetsView(
         previous_sets = previous_weight_sets(exercise)
 
         context["previous_working_weights"] = {
-            str(entry.working_number): {
+            str(index): {
                 "weight": str(entry.weight_kg),
                 "basis": entry.weight_basis,
                 "display": entry.weight_display,
+                "reps": str(entry.reps),
             }
-            for entry in previous_sets
+            for index, entry in enumerate(previous_sets, start=1)
         }
         return render(self.request, self.template_name, context)
 

@@ -957,3 +957,26 @@ button.weight-suggestion[hidden] {
 .workout-exercise-complete h2 {
     color: #52645c;
 }
+.workout-set-fields .workout-weight-suggestions {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.4rem;
+}
+
+[data-weight-suggestions][hidden] {
+    display: none;
+}
+
+.workout-set-fields .workout-weight-suggestions .weight-suggestion {
+    display: inline-flex;
+    flex: 0 1 auto;
+    width: auto;
+    min-width: 0;
+    max-width: 100%;
+    margin: 0;
+    white-space: normal;
+    text-align: left;
+}

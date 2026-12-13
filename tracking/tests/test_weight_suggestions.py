@@ -98,7 +98,7 @@ class WeightSuggestionTests(TestCase):
 
         self.assertEqual(
             previous_weight_sets(self.current),
-            [second],
+            [first, second],
         )
 
     def test_unknown_basis_is_not_suggested(self):
@@ -116,9 +116,9 @@ class WeightSuggestionTests(TestCase):
 
         self.assertEqual(previous_weight_sets(self.current), [])
 
-    def test_latest_working_set_is_suggested_without_prefilling(self):
+    def test_previous_weights_are_suggested_without_prefilling(self):
         previous = self.make_exercise(self.today - timedelta(days=1))
-        self.add_set(
+        first = self.add_set(
             previous,
             weight="40.00",
             basis="per_side",
@@ -129,6 +129,8 @@ class WeightSuggestionTests(TestCase):
             weight="45.00",
             basis="per_side",
         )
+        latest.reps = 6
+        latest.save(update_fields=["reps"])
 
         response = self.client.get(
             reverse("tracking:gym-sets-log", args=[self.current.pk])
@@ -138,9 +140,16 @@ class WeightSuggestionTests(TestCase):
             response.context["previous_working_weights"],
             {
                 "1": {
+                    "weight": str(first.weight_kg),
+                    "basis": first.weight_basis,
+                    "display": first.weight_display,
+                    "reps": "8",
+                },
+                "2": {
                     "weight": str(latest.weight_kg),
                     "basis": latest.weight_basis,
                     "display": latest.weight_display,
+                    "reps": "6",
                 },
             },
         )
@@ -149,9 +158,9 @@ class WeightSuggestionTests(TestCase):
             self.assertIsNone(row["form"]["weight_kg"].value())
             self.assertIsNone(row["form"]["reps"].value())
 
+        self.assertContains(response, '"weight": "40.00"')
         self.assertContains(response, '"weight": "45.00"')
-        self.assertContains(response, '"basis": "per_side"')
-        self.assertContains(response, "data-weight-suggestion")
+        self.assertContains(response, "data-weight-suggestions")
         self.assertEqual(self.current.sets.count(), 0)
 
     def test_timed_and_unlinked_exercises_have_no_weight_suggestion(self):
@@ -245,6 +254,7 @@ class WeightSuggestionTests(TestCase):
                     "weight": str(working.weight_kg),
                     "basis": working.weight_basis,
                     "display": working.weight_display,
+                    "reps": "8",
                 },
             },
         )
@@ -288,9 +298,9 @@ class WeightSuggestionTests(TestCase):
             [working],
         )
 
-    def test_unknown_latest_basis_does_not_fall_back_to_an_older_set(self):
+    def test_unknown_basis_does_not_hide_other_known_weights(self):
         previous = self.make_exercise(self.today - timedelta(days=1))
-        self.add_set(previous, weight="40.00", basis="total")
+        known = self.add_set(previous, weight="40.00", basis="total")
         self.add_set(
             previous,
             number=2,
@@ -298,4 +308,70 @@ class WeightSuggestionTests(TestCase):
             basis="",
         )
 
+        self.assertEqual(previous_weight_sets(self.current), [known])
+
+    def test_duplicate_weights_use_the_latest_reps(self):
+        previous = self.make_exercise(self.today - timedelta(days=1))
+        self.add_set(previous, weight="50.00")
+        latest = self.add_set(previous, number=2, weight="50.00")
+        latest.reps = 6
+        latest.save(update_fields=["reps"])
+
+        suggestions = previous_weight_sets(self.current)
+
+        self.assertEqual(suggestions, [latest])
+        self.assertEqual(suggestions[0].reps, 6)
+
+    def test_unknown_previous_workout_does_not_use_older_weights(self):
+        older = self.make_exercise(self.today - timedelta(days=2))
+        self.add_set(older, weight="50.00")
+
+        previous = self.make_exercise(self.today - timedelta(days=1))
+        self.add_set(previous, weight="40.00", basis="")
+
         self.assertEqual(previous_weight_sets(self.current), [])
+    def test_legacy_duplicate_entries_share_workout_suggestions(self):
+        previous = self.make_exercise(
+            self.today - timedelta(days=1)
+        )
+        first = self.add_set(
+            previous,
+            weight="50.00",
+            basis="total",
+        )
+
+        duplicate = GymExercise.objects.create(
+            workout=previous.workout,
+            definition=self.definition,
+            name=previous.name,
+            position=2,
+            tracking_mode=ExerciseTrackingMode.STRENGTH,
+        )
+        second = self.add_set(
+            duplicate,
+            weight="45.00",
+            basis="total",
+        )
+
+        self.assertEqual(
+            previous_weight_sets(self.current),
+            [first, second],
+        )
+
+        response = self.client.get(
+            reverse(
+                "tracking:gym-sets-log",
+                args=[self.current.pk],
+            )
+        )
+
+        self.assertEqual(
+            [
+                item["weight"]
+                for item in response.context[
+                    "previous_working_weights"
+                ].values()
+            ],
+            ["50.00", "45.00"],
+        )
+        self.assertEqual(previous.workout.exercises.count(), 2)
