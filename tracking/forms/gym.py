@@ -74,7 +74,7 @@ class ExerciseDefinitionForm(forms.ModelForm):
             "goal_weight_kg": "Goal weight (kg)",
             "goal_weight_basis": "Goal weight basis",
             "goal_reps": "Goal reps",
-            "weight_progression_enabled": "Show weight-increase hints",
+            "weight_progression_enabled": "Allow automatic weight-increase hints",
         }
         help_texts = {
             "equipment": "Useful for distinguishing different machines.",
