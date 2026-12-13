@@ -4,13 +4,16 @@ from django.utils import timezone
 from ..models import ExerciseTrackingMode, GymSet, GymWorkout
 
 
-def should_suggest_weight_increase(exercise):
+def should_suggest_weight_progression(exercise):
     definition = exercise.definition
 
     if (
         definition is None
         or definition.user_id != exercise.workout.user_id
         or not definition.weight_progression_enabled
+        or definition.weight_progression_direction not in (
+            definition.ProgressionDirection.values
+        )
         or definition.tracking_mode != ExerciseTrackingMode.STRENGTH
         or exercise.tracking_mode != ExerciseTrackingMode.STRENGTH
         or definition.duration_only

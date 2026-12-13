@@ -12,7 +12,7 @@ from tracking.models import (
     GymWorkout,
 )
 from tracking.services.weight_progression import (
-    should_suggest_weight_increase,
+    should_suggest_weight_progression,
 )
 
 
@@ -89,7 +89,7 @@ class WeightProgressionTests(TestCase):
         self.add_qualifying_history()
 
         self.assertTrue(
-            should_suggest_weight_increase(self.current)
+            should_suggest_weight_progression(self.current)
         )
 
     def test_two_workouts_are_not_enough(self):
@@ -97,7 +97,7 @@ class WeightProgressionTests(TestCase):
         self.add_history(1)
 
         self.assertFalse(
-            should_suggest_weight_increase(self.current)
+            should_suggest_weight_progression(self.current)
         )
 
     def test_hints_are_optional(self):
@@ -105,7 +105,7 @@ class WeightProgressionTests(TestCase):
         self.definition.weight_progression_enabled = False
 
         self.assertFalse(
-            should_suggest_weight_increase(self.current)
+            should_suggest_weight_progression(self.current)
         )
 
     def test_incomplete_workout_breaks_streak(self):
@@ -116,7 +116,7 @@ class WeightProgressionTests(TestCase):
         self.add_history(4)
 
         self.assertFalse(
-            should_suggest_weight_increase(self.current)
+            should_suggest_weight_progression(self.current)
         )
 
     def test_warmup_does_not_count_towards_planned_sets(self):
@@ -126,7 +126,7 @@ class WeightProgressionTests(TestCase):
         )
 
         self.assertFalse(
-            should_suggest_weight_increase(self.current)
+            should_suggest_weight_progression(self.current)
         )
 
     def test_lighter_warmup_does_not_disqualify_workout(self):
@@ -141,7 +141,7 @@ class WeightProgressionTests(TestCase):
         )
 
         self.assertTrue(
-            should_suggest_weight_increase(self.current)
+            should_suggest_weight_progression(self.current)
         )
 
     def test_low_reps_or_different_basis_break_streak(self):
@@ -152,7 +152,7 @@ class WeightProgressionTests(TestCase):
         recorded.save(update_fields=["reps"])
 
         self.assertFalse(
-            should_suggest_weight_increase(self.current)
+            should_suggest_weight_progression(self.current)
         )
 
         for basis in ("per_side", ""):
@@ -164,7 +164,7 @@ class WeightProgressionTests(TestCase):
                 )
 
                 self.assertFalse(
-                    should_suggest_weight_increase(self.current)
+                    should_suggest_weight_progression(self.current)
                 )
 
     def test_changing_goal_weight_resets_qualification(self):
@@ -172,7 +172,7 @@ class WeightProgressionTests(TestCase):
         self.definition.goal_weight_kg = Decimal("55.00")
 
         self.assertFalse(
-            should_suggest_weight_increase(self.current)
+            should_suggest_weight_progression(self.current)
         )
 
     def test_skipped_or_omitted_exercise_breaks_streak(self):
@@ -187,7 +187,7 @@ class WeightProgressionTests(TestCase):
                 latest.save(update_fields=["inclusion"])
 
                 self.assertFalse(
-                    should_suggest_weight_increase(self.current)
+                    should_suggest_weight_progression(self.current)
                 )
 
     def test_ongoing_future_and_other_user_workouts_are_ignored(self):
@@ -223,7 +223,7 @@ class WeightProgressionTests(TestCase):
         )
 
         self.assertTrue(
-            should_suggest_weight_increase(self.current)
+            should_suggest_weight_progression(self.current)
         )
     def test_hints_are_enabled_by_default(self):
         self.assertTrue(self.definition.weight_progression_enabled)
@@ -237,7 +237,7 @@ class WeightProgressionTests(TestCase):
         self.definition.full_clean()
 
         self.assertFalse(
-            should_suggest_weight_increase(self.current)
+            should_suggest_weight_progression(self.current)
         )
 
     def test_unspecified_goal_basis_shows_no_hint(self):
@@ -246,7 +246,7 @@ class WeightProgressionTests(TestCase):
         self.definition.full_clean()
 
         self.assertFalse(
-            should_suggest_weight_increase(self.current)
+            should_suggest_weight_progression(self.current)
         )
 
     def test_lowering_working_weight_prevents_hint(self):
@@ -256,7 +256,7 @@ class WeightProgressionTests(TestCase):
         )
 
         self.assertFalse(
-            should_suggest_weight_increase(self.current)
+            should_suggest_weight_progression(self.current)
         )
     def test_migration_enables_existing_strength_exercises(self):
         from importlib import import_module
@@ -296,3 +296,114 @@ class WeightProgressionTests(TestCase):
         self.assertTrue(self.definition.weight_progression_enabled)
         self.assertTrue(without_goal.weight_progression_enabled)
         self.assertFalse(timed.weight_progression_enabled)
+    def test_assistance_progression_requires_the_full_goal(self):
+        self.definition.weight_progression_direction = (
+            ExerciseDefinition.ProgressionDirection.DECREASE_ASSISTANCE
+        )
+        history = self.add_qualifying_history()
+
+        self.assertTrue(
+            should_suggest_weight_progression(self.current)
+        )
+
+        # More assistance on one working set breaks qualification.
+        history[-1].sets.filter(number=3).update(
+            weight_kg=Decimal("55.00"),
+        )
+        self.assertFalse(
+            should_suggest_weight_progression(self.current)
+        )
+
+        # Matching assistance but insufficient reps also fails.
+        history[-1].sets.filter(number=3).update(
+            weight_kg=Decimal("50.00"),
+            reps=7,
+        )
+        self.assertFalse(
+            should_suggest_weight_progression(self.current)
+        )
+
+    def test_zero_assistance_has_no_decrease_hint(self):
+        self.definition.weight_progression_direction = (
+            ExerciseDefinition.ProgressionDirection.DECREASE_ASSISTANCE
+        )
+        self.definition.goal_weight_kg = Decimal("0.00")
+        for days in (3, 2, 1):
+            self.add_history(days, weight="0.00")
+
+        self.assertFalse(
+            should_suggest_weight_progression(self.current)
+        )
+
+    def test_assistance_hint_uses_the_correct_wording(self):
+        from django.template.loader import render_to_string
+
+        self.definition.weight_progression_direction = (
+            ExerciseDefinition.ProgressionDirection.DECREASE_ASSISTANCE
+        )
+        self.add_qualifying_history()
+
+        html = render_to_string(
+            "tracking/exercise_progress.html",
+            {
+                "exercise_definition": self.definition,
+                "suggest_weight_progression": (
+                    should_suggest_weight_progression(self.current)
+                ),
+            },
+        )
+
+        self.assertIn("Consider reducing the assistance.", html)
+        self.assertNotIn("Consider increasing the weight.", html)
+        self.assertIn("Weight represents assistance.", html)
+
+    def test_legacy_creation_form_defaults_to_increase(self):
+        from tracking.forms.gym import ExerciseDefinitionForm
+
+        form = ExerciseDefinitionForm(
+            user=self.user,
+            data={
+                "name": "Legacy creation",
+                "tracking_mode": "strength",
+                "equipment": "",
+            },
+        )
+
+        self.assertTrue(form.is_valid(), form.errors.as_json())
+        saved = form.save()
+
+        self.assertEqual(
+            saved.weight_progression_direction,
+            ExerciseDefinition.ProgressionDirection.INCREASE,
+        )
+
+    def test_legacy_edit_preserves_assistance_direction(self):
+        from tracking.forms.gym import ExerciseDefinitionForm
+
+        self.definition.weight_progression_direction = (
+            ExerciseDefinition.ProgressionDirection.DECREASE_ASSISTANCE
+        )
+        self.definition.save(
+            update_fields=["weight_progression_direction"]
+        )
+
+        form = ExerciseDefinitionForm(
+            user=self.user,
+            instance=self.definition,
+            data={
+                "name": self.definition.name,
+                "tracking_mode": "strength",
+                "equipment": self.definition.equipment,
+                "goal_weight_kg": "50.00",
+                "goal_weight_basis": "total",
+                "goal_reps": "8",
+            },
+        )
+
+        self.assertTrue(form.is_valid(), form.errors.as_json())
+        saved = form.save()
+
+        self.assertEqual(
+            saved.weight_progression_direction,
+            ExerciseDefinition.ProgressionDirection.DECREASE_ASSISTANCE,
+        )

@@ -8,7 +8,7 @@ from .weight_basis import LegacyExerciseWeightBasisView
 from ..forms.gym import GymSetForm
 from .gym import OwnedGymDataMixin
 from ..models import GymExercise, GymSet,ExerciseTrackingMode
-from ..services.weight_progression import should_suggest_weight_increase
+from ..services.weight_progression import should_suggest_weight_progression
 
 class ExerciseProgressMixin:
     def get_progress_context(self, exercise):
@@ -95,7 +95,7 @@ class ExerciseProgressMixin:
         )
         return {
             "exercise_definition": definition,
-            "suggest_weight_increase": should_suggest_weight_increase(
+            "suggest_weight_progression": should_suggest_weight_progression(
                 exercise
             ),
             "previous_performance": previous,
