@@ -399,3 +399,97 @@ class WorkoutSetsTests(TestCase):
         self.assertEqual(response.context["working_count"], 1)
         self.assertEqual(len(response.context["set_rows"]), 2)
         self.assertContains(response, 'id="latest-sets-by-type"')
+
+    def test_goal_can_be_reduced_after_logging(self):
+        self.record_strength_sets(2)
+        before = list(
+            self.exercise.sets.values_list(
+                "pk", "number", "reps", "weight_kg"
+            )
+        )
+
+        response = self.client.get(self.url)
+        self.assertContains(response, "Update set goal")
+
+        response = self.client.post(
+            self.url,
+            {"action": "plan", "planned_sets": "2"},
+            follow=True,
+        )
+
+        self.exercise.refresh_from_db()
+        self.assertEqual(self.exercise.planned_sets, 2)
+        self.assertTrue(response.context["goal_reached"])
+        self.assertEqual(response.context["set_rows"], [])
+        self.assertEqual(
+            list(
+                self.exercise.sets.values_list(
+                    "pk", "number", "reps", "weight_kg"
+                )
+            ),
+            before,
+        )
+
+    def test_increasing_completed_goal_reopens_remaining_rows(self):
+        self.record_strength_sets(3)
+
+        response = self.client.post(
+            self.url,
+            {"action": "plan", "planned_sets": "5"},
+            follow=True,
+        )
+
+        self.exercise.refresh_from_db()
+        self.assertEqual(self.exercise.planned_sets, 5)
+        self.assertEqual(self.exercise.sets.count(), 3)
+        self.assertFalse(response.context["goal_reached"])
+        self.assertEqual(
+            [row["number"] for row in response.context["set_rows"]],
+            [4, 5],
+        )
+
+    def test_reducing_goal_below_recorded_count_keeps_all_sets(self):
+        self.record_strength_sets(3)
+        before = list(
+            self.exercise.sets.values_list("pk", flat=True)
+        )
+
+        response = self.client.post(
+            self.url,
+            {"action": "plan", "planned_sets": "2"},
+            follow=True,
+        )
+
+        self.exercise.refresh_from_db()
+        self.assertEqual(self.exercise.planned_sets, 2)
+        self.assertEqual(response.context["working_count"], 3)
+        self.assertTrue(response.context["goal_reached"])
+        self.assertEqual(
+            list(self.exercise.sets.values_list("pk", flat=True)),
+            before,
+        )
+
+    def test_invalid_goal_preserves_plan_and_recorded_sets(self):
+        self.record_strength_sets(2)
+
+        for value in ("0", "21", "invalid"):
+            with self.subTest(value=value):
+                response = self.client.post(
+                    self.url,
+                    {"action": "plan", "planned_sets": value},
+                )
+
+                self.assertEqual(response.status_code, 200)
+                self.assertIn(
+                    "planned_sets",
+                    response.context["plan_form"].errors,
+                )
+                self.assertFalse(response.context["formset"].is_bound)
+
+                self.exercise.refresh_from_db()
+                self.assertEqual(self.exercise.planned_sets, 3)
+                self.assertEqual(self.exercise.sets.count(), 2)
+                self.assertEqual(
+                    len(response.context["set_rows"]),
+                    1,
+                )

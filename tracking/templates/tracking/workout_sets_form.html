@@ -22,23 +22,35 @@
     {% include "tracking/workout_exercise_note.html" %}
     {% include "tracking/completed_exercise_options.html" %}
     {% include "tracking/legacy_weight_basis.html" %}
-    {% if not recorded_sets and not exercise.is_duration_only %}
-        <form method="post" class="card">
-            {% csrf_token %}
-            <input type="hidden" name="action" value="plan">
+    {% if not exercise.is_duration_only %}
+        <details class="exercise-note"
+                 {% if not recorded_sets or plan_form.errors %}open{% endif %}>
+            <summary>
+                Set goal: {{ exercise.planned_sets }}
+                · Change
+            </summary>
 
-            <div class="form-field">
-                {{ plan_form.planned_sets.label_tag }}
-                {{ plan_form.planned_sets }}
-                {{ plan_form.planned_sets.errors }}
-            </div>
+            <form method="post" class="card">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="plan">
 
-            <button type="submit">Set planned sets</button>
-            <p class="muted">
-                This changes the goal for this workout only.
-                Choose it before filling the rows below.
-            </p>
-        </form>
+                {{ plan_form.non_field_errors }}
+
+                <div class="form-field">
+                    {{ plan_form.planned_sets.label_tag }}
+                    {{ plan_form.planned_sets }}
+                    {{ plan_form.planned_sets.errors }}
+                </div>
+
+                <button type="submit">Update set goal</button>
+
+                <p class="muted">
+                    Applies to this workout only.
+                    Recorded sets are kept.
+                    Save any filled sets before changing the goal.
+                </p>
+            </form>
+        </details>
     {% endif %}
 
     {% if recorded_sets %}
@@ -174,12 +186,12 @@
                                         </button>
                                     {% endif %}
                                     {% if field.name == "weight_kg" %}
-                                        <button type="button"
-                                                class="weight-suggestion"
-                                                data-weight-suggestion
-                                                hidden>
-                                            Last workout
-                                        </button>
+                                        <div data-weight-suggestions hidden>
+                                            <span class="muted">Last workout</span>
+                                            <div class="workout-weight-suggestions"
+                                                 data-weight-options>
+                                            </div>
+                                        </div>
                                     {% endif %}
                                 </div>
                             {% endfor %}
