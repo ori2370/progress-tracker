@@ -3,6 +3,12 @@ from .views.videos import ExerciseVideoSearchView
 from .views.catalog import ExerciseCatalogListView
 from .views.workout_sets import WorkoutSetsView
 from .views.workout_notes import WorkoutExerciseNoteView
+from .views.offline import (
+    OfflineSessionView,
+    OfflineSnapshotView,
+    OfflineSyncView,
+    OfflineWorkoutPageView,
+)
 from .views.weight_basis import LegacyExerciseWeightBasisView
 from .views.training_progress import TrainingProgressView
 from .views.workout_exercises import (
@@ -37,6 +43,21 @@ from .views.gym import (
 )
 from .views.gym_logging import GymSetCreateView, GymSetUpdateView
 urlpatterns = [
+    path(
+        "offline/sync/",
+        OfflineSyncView.as_view(),
+        name="gym-offline-sync",
+    ),
+    path(
+        "offline/",
+        OfflineWorkoutPageView.as_view(),
+        name="gym-offline",
+    ),
+    path(
+        "offline/session/",
+        OfflineSessionView.as_view(),
+        name="gym-offline-session",
+    ),
     path(
         "",
         GymWorkoutListView.as_view(),
@@ -196,5 +217,10 @@ urlpatterns = [
         "progress/",
         TrainingProgressView.as_view(),
         name="gym-progress",
+    ),
+        path(
+        "offline/snapshot/",
+        OfflineSnapshotView.as_view(),
+        name="gym-offline-snapshot",
     ),
 ]

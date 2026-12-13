@@ -91,6 +91,12 @@
                        {% endif %}>
                         Progress
                     </a>
+                    <a href="{% url 'tracking:gym-offline' %}"
+                       {% if page == "gym-offline" %}
+                           aria-current="page"
+                       {% endif %}>
+                        Offline workouts
+                    </a>
                     <a href="{% url 'tracking:measurement-list' %}"
                        {% if page == "measurement-list" or page == "measurement-create" or page == "measurement-update" %}
                            aria-current="page"
