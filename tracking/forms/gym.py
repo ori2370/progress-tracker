@@ -63,6 +63,7 @@ class ExerciseDefinitionForm(forms.ModelForm):
             "goal_weight_kg",
             "goal_weight_basis",
             "goal_reps",
+            "weight_progression_direction",
             "weight_progression_enabled",
         ]
         labels = {
@@ -74,10 +75,14 @@ class ExerciseDefinitionForm(forms.ModelForm):
             "goal_weight_kg": "Goal weight (kg)",
             "goal_weight_basis": "Goal weight basis",
             "goal_reps": "Goal reps",
-            "weight_progression_enabled": "Allow automatic weight-increase hints",
+            "weight_progression_direction": "Progression direction",
+            "weight_progression_enabled": "Allow automatic progression hints",
         }
         help_texts = {
             "equipment": "Useful for distinguishing different machines.",
+            "goal_weight_kg": (
+                "For assisted exercises, enter the assistance weight."
+            ),
         }
         widgets = {
             "notes": forms.Textarea(attrs={"rows": 3}),
@@ -93,6 +98,14 @@ class ExerciseDefinitionForm(forms.ModelForm):
     def __init__(self, *args, user, **kwargs):
         super().__init__(*args, **kwargs)
         self.instance.user = user
+        self.fields["weight_progression_direction"].required = False
+
+    def clean_weight_progression_direction(self):
+        return (
+            self.cleaned_data.get("weight_progression_direction")
+            or self.instance.weight_progression_direction
+            or ExerciseDefinition.ProgressionDirection.INCREASE
+        )
 
     def clean_video_url(self):
         value = self.cleaned_data.get("video_url", "").strip()

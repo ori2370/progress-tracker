@@ -250,6 +250,9 @@ class ExerciseTrackingMode(models.TextChoices):
     STRENGTH = "strength", "Reps and weight"
     DURATION = "duration", "Duration"
 class ExerciseDefinition(models.Model):
+    class ProgressionDirection(models.TextChoices):
+        INCREASE = "increase", "Increase weight"
+        DECREASE_ASSISTANCE = "decrease_assistance", "Decrease assistance"
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -308,13 +311,16 @@ class ExerciseDefinition(models.Model):
         blank=True,
         default="",
     )
+    weight_progression_direction = models.CharField(
+        max_length=20,
+        choices=ProgressionDirection.choices,
+        default=ProgressionDirection.INCREASE,
+    )
     weight_progression_enabled = models.BooleanField(
         default=True,
         help_text=(
-            "Show hints automatically when a complete weight-and-reps "
-            "goal is met in three consecutive completed workouts. "
-            "Turn off for assisted exercises where less weight "
-            "means progress."
+            "Show a progression hint when your complete goal is met "
+            "in three consecutive completed workouts."
         ),
     )
 
@@ -372,7 +378,14 @@ class ExerciseDefinition(models.Model):
                 "For a goal, enter both weight and reps, "
                 "or leave both blank."
             )
-
+        if (
+            self.weight_progression_direction
+            == self.ProgressionDirection.DECREASE_ASSISTANCE
+            and self.tracking_mode != ExerciseTrackingMode.STRENGTH
+        ):
+            errors["weight_progression_direction"] = (
+                "Assistance progression requires strength logging."
+            )
         if errors:
             raise ValidationError(errors)
 

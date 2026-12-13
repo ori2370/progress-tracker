@@ -93,7 +93,9 @@
 
     <article class="card">
         <h2>Goal</h2>
-
+        {% if exercise_definition.weight_progression_direction == "decrease_assistance" %}
+            <p class="muted">Weight represents assistance.</p>
+        {% endif %}
         {% if exercise_definition.goal_reps %}
             <p>
                 <strong>
@@ -108,9 +110,15 @@
             <p class="muted">No goal set yet.</p>
         {% endif %}
 
-        {% if suggest_weight_increase %}
+        {% if suggest_weight_progression %}
             <p>
-                <strong>Consider increasing the weight.</strong>
+                <strong>
+                    {% if exercise_definition.weight_progression_direction == "decrease_assistance" %}
+                        Consider reducing the assistance.
+                    {% else %}
+                        Consider increasing the weight.
+                    {% endif %}
+                </strong>
                 Your goal was met in your last three completed workouts
                 with this exercise.
             </p>
