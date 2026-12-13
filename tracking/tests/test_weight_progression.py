@@ -28,7 +28,6 @@ class WeightProgressionTests(TestCase):
             goal_weight_kg=Decimal("50.00"),
             goal_weight_basis="total",
             goal_reps=8,
-            weight_progression_enabled=True,
         )
         self.today = timezone.localdate()
         workout = GymWorkout.objects.create(
@@ -226,3 +225,74 @@ class WeightProgressionTests(TestCase):
         self.assertTrue(
             should_suggest_weight_increase(self.current)
         )
+    def test_hints_are_enabled_by_default(self):
+        self.assertTrue(self.definition.weight_progression_enabled)
+
+    def test_missing_goal_is_valid_but_shows_no_hint(self):
+        self.add_qualifying_history()
+
+        self.definition.goal_weight_kg = None
+        self.definition.goal_reps = None
+        self.definition.goal_weight_basis = ""
+        self.definition.full_clean()
+
+        self.assertFalse(
+            should_suggest_weight_increase(self.current)
+        )
+
+    def test_unspecified_goal_basis_shows_no_hint(self):
+        self.add_qualifying_history()
+        self.definition.goal_weight_basis = ""
+        self.definition.full_clean()
+
+        self.assertFalse(
+            should_suggest_weight_increase(self.current)
+        )
+
+    def test_lowering_working_weight_prevents_hint(self):
+        history = self.add_qualifying_history()
+        history[-1].sets.filter(number=3).update(
+            weight_kg=Decimal("45.00"),
+        )
+
+        self.assertFalse(
+            should_suggest_weight_increase(self.current)
+        )
+    def test_migration_enables_existing_strength_exercises(self):
+        from importlib import import_module
+
+        from django.apps import apps
+        from django.db import connection
+
+        self.definition.weight_progression_enabled = False
+        self.definition.save(
+            update_fields=["weight_progression_enabled"]
+        )
+
+        without_goal = ExerciseDefinition.objects.create(
+            user=self.user,
+            name="Exercise without a goal",
+            weight_progression_enabled=False,
+        )
+        timed = ExerciseDefinition.objects.create(
+            user=self.user,
+            name="Stretch",
+            tracking_mode="duration",
+            duration_only=True,
+            weight_progression_enabled=False,
+        )
+
+        migration = import_module(
+            "tracking.migrations.0024_default_weight_progression"
+        )
+
+        with connection.schema_editor(atomic=False) as editor:
+            migration.enable_existing_strength_hints(apps, editor)
+
+        self.definition.refresh_from_db()
+        without_goal.refresh_from_db()
+        timed.refresh_from_db()
+
+        self.assertTrue(self.definition.weight_progression_enabled)
+        self.assertTrue(without_goal.weight_progression_enabled)
+        self.assertFalse(timed.weight_progression_enabled)

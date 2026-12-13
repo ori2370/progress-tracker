@@ -309,11 +309,12 @@ class ExerciseDefinition(models.Model):
         default="",
     )
     weight_progression_enabled = models.BooleanField(
-        default=False,
+        default=True,
         help_text=(
-            "Suggest increasing weight after three consecutive completed "
-            "workouts meeting this goal. Leave off for assisted exercises "
-            "where less weight means progress."
+            "Show hints automatically when a complete weight-and-reps "
+            "goal is met in three consecutive completed workouts. "
+            "Turn off for assisted exercises where less weight "
+            "means progress."
         ),
     )
 
@@ -372,33 +373,9 @@ class ExerciseDefinition(models.Model):
                 "or leave both blank."
             )
 
-        if self.weight_progression_enabled:
-            if (
-                self.tracking_mode != ExerciseTrackingMode.STRENGTH
-                or self.duration_only
-            ):
-                errors["weight_progression_enabled"] = (
-                    "Weight-increase hints require strength logging."
-                )
-
-            if self.goal_weight_kg is None or self.goal_weight_kg <= 0:
-                errors["goal_weight_kg"] = (
-                    "Enter a goal weight greater than zero "
-                    "to enable weight-increase hints."
-                )
-
-            if self.goal_reps is None:
-                errors["goal_reps"] = (
-                    "Enter goal reps to enable weight-increase hints."
-                )
-
-            if not self.goal_weight_basis:
-                errors["goal_weight_basis"] = (
-                    "Choose how the goal weight is measured."
-                )
-
         if errors:
             raise ValidationError(errors)
+
     def __str__(self):
         if self.equipment:
             return f"{self.name} — {self.equipment}"
