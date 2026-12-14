@@ -912,3 +912,22 @@ class CatalogExercise(models.Model):
 
     def __str__(self):
         return self.name
+
+class OfflineOperation(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="offline_operations",
+    )
+    operation_id = models.UUIDField()
+    request_hash = models.CharField(max_length=64)
+    response = models.JSONField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "operation_id"],
+                name="unique_user_offline_operation",
+            ),
+        ]

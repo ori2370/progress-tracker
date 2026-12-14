@@ -1,0 +1,43 @@
+{% extends "tracking/base.html" %}
+
+{% block title %}Delete entry | {{ object.exercise.name }}{% endblock %}
+
+{% block content %}
+    <header class="page-intro">
+        <h1>Delete recorded entry?</h1>
+        <p class="muted">
+            {{ object.exercise.name }}
+            · {{ object.exercise.workout.title }}
+        </p>
+    </header>
+
+    <section class="card">
+        <p>
+            {% if object.duration_seconds != None %}
+                {{ object.duration_display }}
+            {% else %}
+                {{ object.performance_display }}
+            {% endif %}
+        </p>
+
+        <p>
+            This removes this entry only.
+            Your planned set goal stays the same.
+        </p>
+
+        <form method="post">
+            {% csrf_token %}
+
+            <div class="form-actions">
+                <button type="submit" class="button danger">
+                    Delete entry
+                </button>
+
+                <a class="button secondary"
+                   href="{% url 'tracking:gym-sets-log' object.exercise_id %}">
+                    Cancel
+                </a>
+            </div>
+        </form>
+    </section>
+{% endblock %}

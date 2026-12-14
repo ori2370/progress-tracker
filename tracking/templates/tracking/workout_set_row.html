@@ -1,0 +1,42 @@
+<fieldset class="card workout-set-row">
+    <legend>
+        {% if exercise.is_duration_only %}
+            Duration
+        {% else %}
+            Set {{ row.number }}
+        {% endif %}
+    </legend>
+
+    {{ row.form.non_field_errors }}
+
+    <div class="workout-set-fields">
+        {% for field in row.form %}
+            <div class="form-field">
+                <label for="{{ field.id_for_label }}">
+                    {{ field.label }}
+                </label>
+                {{ field }}
+                {{ field.errors }}
+
+                {% if field.name == "reps" or field.name == "minutes" %}
+                    <button type="button"
+                            class="weight-suggestion"
+                            data-copy-previous
+                            hidden>
+                        Previous set
+                    </button>
+                {% endif %}
+
+                {% if field.name == "weight_kg" %}
+                    <div data-weight-suggestions hidden>
+                        <span class="muted">Last workout</span>
+                        <div class="workout-weight-suggestions"
+                             data-weight-options></div>
+                    </div>
+                {% endif %}
+            </div>
+        {% endfor %}
+    </div>
+
+    <p class="muted" data-copy-feedback aria-live="polite"></p>
+</fieldset>

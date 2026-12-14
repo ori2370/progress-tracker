@@ -12,10 +12,15 @@ from .views.tennis import (
     TennisSessionCreateView,
     TennisSessionListView,
 )
-
+from .views.offline import OfflineWorkerView
 app_name = "tracking"
 
 urlpatterns = [
+    path(
+        "offline-worker.js",
+        OfflineWorkerView.as_view(),
+        name="offline-worker",
+    ),
     path(
         "tennis/",
         TennisSessionListView.as_view(),

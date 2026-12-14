@@ -13,6 +13,35 @@
             Back to workout
         </a>
     </header>
+    {% if exercise.workout.is_in_progress %}
+        <p id="workout-offline-status"
+           class="muted"
+           role="status"
+           aria-live="polite"
+           data-account-id="{{ request.user.pk }}"
+           data-workout-id="{{ exercise.workout_id }}"
+           data-worker-url="{% url 'tracking:offline-worker' %}"
+           data-snapshot-url="{% url 'tracking:gym-offline-snapshot' %}">
+            Preparing offline access…
+        </p>
+
+        <section id="regular-offline-entries"
+                 class="card"
+                 data-account-id="{{ request.user.pk }}"
+                 data-exercise-id="{{ exercise.pk }}"
+                 hidden>
+            <h2>Entries saved on this device</h2>
+            <p id="regular-offline-status"
+               role="status"
+               aria-live="polite"></p>
+            <ul id="regular-offline-list"></ul>
+            <button id="regular-offline-sync"
+                    type="button"
+                    class="button secondary">
+                Sync pending entries
+            </button>
+        </section>
+    {% endif %}
     {% if exercise_definition %}
         <details class="exercise-note">
             <summary>Exercise history and progress</summary>
@@ -71,7 +100,8 @@
             {% endif %}
             <div class="recorded-set-list">
                 {% for set in recorded_sets %}
-                    <div class="recorded-set-line">
+                    <div class="recorded-set-line"
+                         data-recorded-set-id="{{ set.pk }}">
                         <strong>
                             {% if exercise.is_duration_only %}
                                 Duration {{ forloop.counter }}
@@ -93,6 +123,10 @@
                         <a href="{% url 'tracking:gym-set-update' set.pk %}">
                             Edit
                         </a>
+                        <a href="{% url 'tracking:gym-set-delete' set.pk %}"
+                           data-offline-delete>
+                            Delete
+                        </a>
                     </div>
                 {% endfor %}
             </div>
@@ -113,6 +147,8 @@
                 <form method="post"
               id="workout-sets-editor"
               data-working-count="{{ working_count }}"
+              data-planned-sets="{{ exercise.planned_sets }}"
+              data-extra-requested="{{ extra_requested|yesno:'true,false' }}"
               data-duration-only="{{ exercise.is_duration_only|yesno:'true,false' }}">
             {% csrf_token %}
             <input type="hidden" name="action" value="save">
@@ -158,50 +194,7 @@
 
             <div class="session-list">
                 {% for row in set_rows %}
-                    <fieldset class="card workout-set-row">
-                        <legend>
-                            {% if exercise.is_duration_only %}
-                                Duration
-                            {% else %}
-                                Set {{ row.number }}
-                            {% endif %}
-                        </legend>
-
-                        {{ row.form.non_field_errors }}
-
-                        <div class="workout-set-fields">
-                            {% for field in row.form %}
-                                <div class="form-field">
-                                    <label for="{{ field.id_for_label }}">
-                                        {{ field.label }}
-                                    </label>
-                                    {{ field }}
-                                    {{ field.errors }}
-                                    {% if field.name == "reps" or field.name == "minutes" %}
-                                        <button type="button"
-                                                class="weight-suggestion"
-                                                data-copy-previous
-                                                hidden>
-                                            Previous set
-                                        </button>
-                                    {% endif %}
-                                    {% if field.name == "weight_kg" %}
-                                        <div data-weight-suggestions hidden>
-                                            <span class="muted">Last workout</span>
-                                            <div class="workout-weight-suggestions"
-                                                 data-weight-options>
-                                            </div>
-                                        </div>
-                                    {% endif %}
-                                </div>
-                            {% endfor %}
-                        </div>
-
-
-                        <p class="muted"
-                           data-copy-feedback
-                           aria-live="polite"></p>
-                    </fieldset>
+                    {% include "tracking/workout_set_row.html" with row=row exercise=exercise only %}
                 {% endfor %}
             </div>
 
@@ -228,4 +221,11 @@
 {% block scripts %}
     <script src="{% static 'tracking/weight_basis_visibility.js' %}" defer></script>
     <script src="{% static 'tracking/workout_sets.js' %}" defer></script>
+
+    {% if exercise.workout.is_in_progress %}
+        <script src="{% static 'tracking/offline_store.js' %}" defer></script>
+        <script src="{% static 'tracking/offline_sync.js' %}" defer></script>
+        <script src="{% static 'tracking/offline_workout_prepare.js' %}" defer></script>
+        <script src="{% static 'tracking/offline_regular_sets.js' %}" defer></script>
+    {% endif %}
 {% endblock %}

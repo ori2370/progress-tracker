@@ -163,6 +163,11 @@
     };
 
     list.addEventListener("workout-inclusion-updated", groupExercises);
+    list.addEventListener("workout-progress-updated", () => {
+        if (!dragged && !pending) {
+            groupExercises();
+        }
+    });
     const cancelHold = () => {
         clearTimeout(holdTimer);
         holdTimer = null;

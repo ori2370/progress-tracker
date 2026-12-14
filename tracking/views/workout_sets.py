@@ -49,15 +49,9 @@ class WorkoutSetsView(
 
     def get_count(self):
         exercise = self.get_exercise()
+
         if exercise.is_duration_only:
             return 1
-        remaining = max(
-            0,
-            exercise.planned_sets
-            - exercise.sets.filter(
-                set_type=GymSet.SetType.WORKING,
-            ).count(),
-        )
 
         source = (
             self.request.POST
@@ -68,8 +62,20 @@ class WorkoutSetsView(
         if source.get("extra") == "1":
             return 1
 
-        return min(20, remaining)
+        if exercise.workout.is_in_progress:
+            # Keep reusable rows in the downloaded page.
+            # JavaScript shows only the rows currently needed.
+            return min(20, max(1, exercise.planned_sets))
 
+        remaining = max(
+            0,
+            exercise.planned_sets
+            - exercise.sets.filter(
+                set_type=GymSet.SetType.WORKING,
+            ).count(),
+        )
+
+        return min(20, remaining)
     def make_formset(self):
         exercise = self.get_exercise()
 

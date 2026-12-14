@@ -1,0 +1,74 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Offline workouts | Progress Tracker</title>
+    <link rel="icon" type="image/svg+xml"
+          href="{% static 'tracking/favicon.svg' %}">
+    <link rel="stylesheet"
+          href="{% static 'tracking/css/base.css' %}">
+    <link rel="stylesheet"
+          href="{% static 'tracking/css/gym.css' %}">
+</head>
+<body>
+    <main class="container main-content"
+          id="offline-preparation"
+          data-worker-url="{% url 'tracking:offline-worker' %}"
+          data-session-url="{% url 'tracking:gym-offline-session' %}"
+          data-snapshot-url="{% url 'tracking:gym-offline-snapshot' %}">
+
+        <header class="page-intro">
+            <h1>Offline workouts</h1>
+            <p class="muted">
+                Your downloaded library and prepared workouts.
+                Open a workout online to prepare its regular pages
+                for offline use.
+            </p>
+            <a href="{% url 'tracking:gym-workout-list' %}">
+                Back to workouts
+            </a>
+        </header>
+
+        <section class="card">
+            <h2>Available on this device</h2>
+            <p id="offline-status" role="status" aria-live="polite">
+                Checking saved data…
+            </p>
+            <p id="offline-account" class="muted"></p>
+            <p id="offline-downloaded" class="muted"></p>
+
+            <button type="button" id="offline-download" disabled>
+                Refresh saved library
+            </button>
+
+            <p id="offline-summary" class="muted"></p>
+
+            <a id="offline-login"
+               href="{% url 'tracking:login' %}?next={% url 'tracking:gym-offline' %}"
+               hidden>
+                Log in
+            </a>
+        </section>
+
+        <section class="card" id="offline-active-workouts" hidden>
+            <h2>Active workouts</h2>
+            <ul id="offline-workout-links"></ul>
+        </section>
+
+        <section class="card" id="offline-library" hidden>
+            <h2>Exercise library</h2>
+            <div class="form-field">
+                <label for="offline-search">Search exercises</label>
+                <input type="search" id="offline-search"
+                       autocomplete="off">
+            </div>
+            <ul id="offline-library-list"></ul>
+        </section>
+    </main>
+
+    <script src="{% static 'tracking/offline_store.js' %}" defer></script>
+    <script src="{% static 'tracking/offline_prepare.js' %}" defer></script>
+</body>
+</html>
