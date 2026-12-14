@@ -3,11 +3,12 @@ from django.db.models import Max
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.utils import timezone
-from django.views.generic import CreateView, UpdateView
+from django.views.generic import CreateView, DeleteView, UpdateView
 from .weight_basis import LegacyExerciseWeightBasisView
 from ..forms.gym import GymSetForm
 from .gym import OwnedGymDataMixin
-from ..models import GymExercise, GymSet,ExerciseTrackingMode
+from ..models import GymExercise, GymSet,ExerciseTrackingMode,GymWorkout
+from django.http import HttpResponseRedirect
 from ..services.weight_progression import should_suggest_weight_progression
 
 class ExerciseProgressMixin:
@@ -226,3 +227,54 @@ class GymSetUpdateView(
             "tracking:gym-sets-log",
             kwargs={"exercise_pk": self.object.exercise_id},
         )
+
+class GymSetDeleteView(OwnedGymDataMixin, DeleteView):
+    model = GymSet
+    template_name = "tracking/gym_set_confirm_delete.html"
+
+    def get_queryset(self):
+        return GymSet.objects.filter(
+            exercise__workout__user=self.request.user,
+        ).select_related(
+            "exercise__workout",
+        )
+
+    def get_success_url(self):
+        return reverse(
+            "tracking:gym-sets-log",
+            kwargs={"exercise_pk": self.object.exercise_id},
+        )
+
+    def form_valid(self, form):
+        redirect_url = self.get_success_url()
+        exercise_id = self.object.exercise_id
+        workout_id = self.object.exercise.workout_id
+
+        with transaction.atomic():
+            get_object_or_404(
+                GymWorkout.objects.select_for_update(),
+                pk=workout_id,
+                user=self.request.user,
+            )
+            get_object_or_404(
+                GymExercise.objects.select_for_update(),
+                pk=exercise_id,
+                workout_id=workout_id,
+            )
+            entry = get_object_or_404(
+                GymSet.objects.select_for_update(),
+                pk=self.object.pk,
+                exercise_id=exercise_id,
+            )
+            entry.delete()
+            remaining_sets = (
+                GymSet.objects.select_for_update()
+                .filter(exercise_id=exercise_id)
+                .order_by("number", "pk")
+            )
+
+            for number, remaining in enumerate(remaining_sets, start=1):
+                if remaining.number != number:
+                    remaining.number = number
+                    remaining.save(update_fields=["number"])
+        return HttpResponseRedirect(redirect_url)

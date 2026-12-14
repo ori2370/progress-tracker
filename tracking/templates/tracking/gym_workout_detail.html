@@ -99,12 +99,12 @@
 
             <div>
                 <dt>Exercises logged</dt>
-                <dd>{{ recorded_exercise_count }}</dd>
+                <dd data-offline-total="exercises">{{ recorded_exercise_count }}</dd>
             </div>
 
             <div>
                 <dt>Working sets</dt>
-                <dd>{{ recorded_set_count }}</dd>
+                <dd data-offline-total="working">{{ recorded_set_count }}</dd>
             </div>
             {% if warmup_set_count %}
                 <div>
@@ -176,7 +176,9 @@
                         {% else %}
                             {% with sets=exercise.sets.all %}
                                 {% if sets %}
-                                    {% include "tracking/workout_exercise_recording_summary.html" %}
+                                    <div data-server-recording-summary>
+                                        {% include "tracking/workout_exercise_recording_summary.html" %}
+                                    </div>
 
                                     <details class="workout-set-details">
                                         <summary>
@@ -209,12 +211,15 @@
                                                     <a href="{% url 'tracking:gym-set-update' set.pk %}">
                                                         Edit
                                                     </a>
+                                                    <a href="{% url 'tracking:gym-set-delete' set.pk %}">
+                                                        Delete
+                                                    </a>
                                                 </div>
                                             {% endfor %}
                                         </div>
                                     </details>
                                 {% else %}
-                                    <p class="muted">
+                                    <p class="muted" data-server-recording-summary>
                                         {% if exercise.is_duration_only %}
                                             No duration recorded yet.
                                         {% else %}
@@ -293,6 +298,9 @@
                                         <a href="{% url 'tracking:gym-set-update' set.pk %}">
                                             Edit
                                         </a>
+                                        <a href="{% url 'tracking:gym-set-delete' set.pk %}">
+                                            Delete
+                                        </a>
                                     </div>
                                 {% endfor %}
                             </div>
@@ -332,9 +340,10 @@
 {% block scripts %}
     {% if workout.is_in_progress %}
         <script src="{% static 'tracking/offline_store.js' %}" defer></script>
+        <script src="{% static 'tracking/offline_sync.js' %}" defer></script>
         <script src="{% static 'tracking/offline_workout_prepare.js' %}" defer></script>
         <script src="{% static 'tracking/workout_editor.js' %}" defer></script>
         <script src="{% static 'tracking/workout_exercise_actions.js' %}" defer></script>
-
+        <script src="{% static 'tracking/offline_workout_overview.js' %}" defer></script>
     {% endif %}
 {% endblock %}

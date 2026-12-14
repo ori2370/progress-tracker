@@ -41,7 +41,11 @@ from .views.gym import (
     GymExerciseCreateView,
     GymWorkoutDeleteView,
 )
-from .views.gym_logging import GymSetCreateView, GymSetUpdateView
+from .views.gym_logging import (
+    GymSetCreateView,
+    GymSetDeleteView,
+    GymSetUpdateView,
+)
 urlpatterns = [
     path(
         "offline/sync/",
@@ -167,6 +171,11 @@ urlpatterns = [
         "sets/<int:pk>/edit/",
         GymSetUpdateView.as_view(),
         name="gym-set-update",
+    ),
+    path(
+        "sets/<int:pk>/delete/",
+        GymSetDeleteView.as_view(),
+        name="gym-set-delete",
     ),
     path(
         "workouts/<int:workout_pk>/exercises/new/",

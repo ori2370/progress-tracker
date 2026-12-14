@@ -27,6 +27,7 @@ class OfflineSnapshotView(View):
 
         return JsonResponse(build_offline_snapshot(request.user))
 
+
 class OfflineWorkoutPageView(TemplateView):
     template_name = "tracking/offline_workouts.html"
 

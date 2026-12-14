@@ -7,8 +7,10 @@
     <title>Offline workouts | Progress Tracker</title>
     <link rel="icon" type="image/svg+xml"
           href="{% static 'tracking/favicon.svg' %}">
-    <link rel="stylesheet" href="{% static 'tracking/css/base.css' %}">
-    <link rel="stylesheet" href="{% static 'tracking/css/gym.css' %}">
+    <link rel="stylesheet"
+          href="{% static 'tracking/css/base.css' %}">
+    <link rel="stylesheet"
+          href="{% static 'tracking/css/gym.css' %}">
 </head>
 <body>
     <main class="container main-content"
@@ -20,8 +22,9 @@
         <header class="page-intro">
             <h1>Offline workouts</h1>
             <p class="muted">
-                Download your exercises, routines, and recent results
-                before training.
+                Your downloaded library and prepared workouts.
+                Open a workout online to prepare its regular pages
+                for offline use.
             </p>
             <a href="{% url 'tracking:gym-workout-list' %}">
                 Back to workouts
@@ -31,13 +34,13 @@
         <section class="card">
             <h2>Available on this device</h2>
             <p id="offline-status" role="status" aria-live="polite">
-                Checking…
+                Checking saved data…
             </p>
             <p id="offline-account" class="muted"></p>
             <p id="offline-downloaded" class="muted"></p>
 
             <button type="button" id="offline-download" disabled>
-                Download for offline use
+                Refresh saved library
             </button>
 
             <p id="offline-summary" class="muted"></p>
@@ -48,17 +51,12 @@
                 Log in
             </a>
         </section>
-        <section class="card">
-            <h2>Continue your workout</h2>
-            <p id="offline-workout-status" role="status" aria-live="polite">
-                Entries saved here stay on this device until synced.
-            </p>
-            <button id="offline-sync-now" type="button" class="button secondary">
-                Sync pending entries
-            </button>
+
+        <section class="card" id="offline-active-workouts" hidden>
+            <h2>Active workouts</h2>
+            <ul id="offline-workout-links"></ul>
         </section>
 
-        <div id="offline-workout-editor"></div>
         <section class="card" id="offline-library" hidden>
             <h2>Exercise library</h2>
             <div class="form-field">
@@ -71,8 +69,6 @@
     </main>
 
     <script src="{% static 'tracking/offline_store.js' %}" defer></script>
-    <script src="{% static 'tracking/offline_sync.js' %}" defer></script>
-    <script src="{% static 'tracking/offline_workouts.js' %}" defer></script>
     <script src="{% static 'tracking/offline_prepare.js' %}" defer></script>
 </body>
 </html>

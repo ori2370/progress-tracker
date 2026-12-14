@@ -110,6 +110,9 @@
                        href="{% url 'tracking:gym-set-update' set.pk %}">
                         Edit set
                     </a>
+                    <a href="{% url 'tracking:gym-set-delete' set.pk %}">
+                        Delete
+                    </a>
                 </article>
             {% empty %}
                 <p class="muted">No sets recorded yet.</p>

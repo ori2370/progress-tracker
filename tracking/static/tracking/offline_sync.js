@@ -2,12 +2,39 @@
     let running = null;
 
     async function fetchResponse(url, options = {}) {
-        return fetch(url, {
+        const response = await fetch(url, {
             ...options,
             credentials: "same-origin",
             cache: "no-store",
             signal: AbortSignal.timeout(15000),
         });
+
+        if (response.status >= 400 && response.status < 500) {
+            const data = await response.clone().json().catch(() => ({}));
+            console.error(
+                "Offline request rejected:",
+                response.status,
+                JSON.stringify(data),
+            );
+            if (response.status === 401) {
+                await globalThis.PTOfflineStore.lock();
+            }
+
+            const error = new Error(
+                data.message
+                || (
+                    response.status === 401
+                        ? "Log in again to sync your pending entries."
+                        : `Sync needs attention (${response.status}). `
+                            + "Pending entries were kept."
+                ),
+            );
+
+            error.pauseSync = true;
+            throw error;
+        }
+
+        return response;
     }
 
     async function syncPending() {
@@ -63,7 +90,27 @@
                 accountId,
                 operation.operation_id,
             );
+            const baseline = await store.getSnapshot(accountId);
+            const expectedExercise = baseline?.active_workouts
+                .find(workout => workout.id === operation.workout_id)
+                ?.exercises.find(
+                    exercise => exercise.id === operation.exercise_id,
+                );
 
+            if (!expectedExercise) {
+                const error = new Error(
+                    "The saved exercise baseline is unavailable. "
+                    + "Pending changes have been kept.",
+                );
+                error.pauseSync = true;
+                throw error;
+            }
+
+            const requestPayload = {
+                action: "reconcile_sets",
+                original: payload,
+                expected_exercise: expectedExercise,
+            };
             const response = await fetchResponse(
                 "/gym/offline/sync/",
                 {
@@ -72,7 +119,7 @@
                         "Content-Type": "application/json",
                         "X-CSRFToken": csrfToken,
                     },
-                    body: JSON.stringify(payload),
+                    body: JSON.stringify(requestPayload),
                 },
             );
 

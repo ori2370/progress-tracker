@@ -1,73 +1,86 @@
 (() => {
-    const page = document.querySelector("#offline-preparation");
+    const page = document.getElementById("offline-preparation");
     if (!page) return;
 
     const store = globalThis.PTOfflineStore;
-    const status = document.querySelector("#offline-status");
-    const account = document.querySelector("#offline-account");
-    const downloaded = document.querySelector("#offline-downloaded");
-    const summary = document.querySelector("#offline-summary");
-    const download = document.querySelector("#offline-download");
-    const login = document.querySelector("#offline-login");
-    const library = document.querySelector("#offline-library");
-    const list = document.querySelector("#offline-library-list");
-    const search = document.querySelector("#offline-search");
+    const status = document.getElementById("offline-status");
+    const download = document.getElementById("offline-download");
+    const login = document.getElementById("offline-login");
+    const library = document.getElementById("offline-library");
+    const search = document.getElementById("offline-search");
+    const list = document.getElementById("offline-library-list");
+    const workouts = document.getElementById("offline-active-workouts");
+    const links = document.getElementById("offline-workout-links");
 
     let snapshot = null;
     let accountId = null;
     let locked = false;
-    let workerReady = false;
+    let revision = 0;
 
     function renderLibrary() {
         list.replaceChildren();
 
-        if (!snapshot) return;
-
         const query = search.value.trim().toLocaleLowerCase();
-        const matches = snapshot.definitions.filter(definition => (
-            definition.display_name.toLocaleLowerCase().includes(query)
-        ));
 
-        matches.forEach(definition => {
+        for (const definition of snapshot?.definitions || []) {
+            if (!definition.display_name.toLocaleLowerCase().includes(query)) {
+                continue;
+            }
+
             const item = document.createElement("li");
             item.textContent = definition.display_name;
             list.append(item);
-        });
+        }
 
-        if (!matches.length) {
+        if (snapshot && !list.children.length) {
             const item = document.createElement("li");
             item.textContent = "No matching exercises.";
             list.append(item);
         }
     }
 
-    function renderSnapshot() {
-        library.hidden = !snapshot;
-        downloaded.textContent = "";
-        summary.textContent = "";
+    async function render() {
+        const currentRevision = ++revision;
+        const data = snapshot;
 
-        if (!snapshot) {
-            account.textContent = "";
-            list.replaceChildren();
-            return;
-        }
+        library.hidden = !data;
+        workouts.hidden = !data?.active_workouts.length;
+        links.replaceChildren();
 
-        account.textContent = snapshot.account.username;
-        downloaded.textContent =
-            `Downloaded: ${new Date(snapshot.generated_at).toLocaleString()}`;
+        document.getElementById("offline-account").textContent =
+            data?.account.username || "";
 
-        const templateCount = snapshot.routines.reduce(
-            (total, routine) => total + routine.templates.length,
-            0
-        );
+        document.getElementById("offline-downloaded").textContent = data
+            ? `Downloaded: ${new Date(data.generated_at).toLocaleString()}`
+            : "";
 
-        summary.textContent =
-            `${snapshot.definitions.length} exercises · `
-            + `${templateCount} templates · `
-            + `${snapshot.active_workouts.length} active workouts`;
+        document.getElementById("offline-summary").textContent = data
+            ? `${data.definitions.length} exercises · `
+                + `${data.active_workouts.length} active workouts`
+            : "";
 
         renderLibrary();
-        window.dispatchEvent(new Event("pt-offline-data-ready"));
+
+        for (const workout of data?.active_workouts || []) {
+            const path = `/gym/workouts/${workout.id}/`;
+            const saved = await store.getWorkoutPage(path);
+
+            if (currentRevision !== revision) return;
+
+            const item = document.createElement("li");
+            const link = document.createElement("a");
+            link.href = path;
+            link.textContent = workout.title;
+
+            const availability = document.createElement("span");
+            availability.className = "muted";
+            availability.textContent = saved
+                ? " · Available offline"
+                : " · Open online to prepare";
+
+            item.append(link, availability);
+            links.append(item);
+        }
     }
 
     async function fetchJSON(url) {
@@ -78,111 +91,16 @@
         });
 
         if (response.status === 401) {
-            const error = new Error("Log in to access your offline data.");
+            const error = new Error("Log in to access your saved data.");
             error.loginRequired = true;
             throw error;
         }
 
         if (!response.ok) {
-            throw new Error("The server could not prepare the download.");
+            throw new Error(`Request failed (${response.status}).`);
         }
 
         return response.json();
-    }
-
-    async function registerWorker() {
-        if (!window.isSecureContext || !("serviceWorker" in navigator)) {
-            throw new Error(
-                "Offline preparation requires HTTPS or localhost."
-            );
-        }
-        const existing = await navigator.serviceWorker.getRegistration("/");
-
-        if (existing?.active?.state === "activated") {
-            workerReady = true;
-
-            // Check for updates without blocking the existing offline support.
-            existing.update().catch(error => {
-                console.warn("Offline worker update failed:", error);
-            });
-
-            return;
-        }
-        status.textContent = "Preparing offline support…";
-
-        const registration = await new Promise((resolve, reject) => {
-            const timeout = setTimeout(() => {
-                reject(new Error(
-                    "Offline registration timed out. Reload while online."
-                ));
-            }, 20000);
-
-            navigator.serviceWorker.register(
-                page.dataset.workerUrl,
-                {
-                    scope: "/",
-                    updateViaCache: "none",
-                }
-            ).then(
-                result => {
-                    clearTimeout(timeout);
-                    resolve(result);
-                },
-                error => {
-                    clearTimeout(timeout);
-                    reject(error);
-                }
-            );
-        });
-
-        // An activated worker can serve this page while an update installs.
-        if (registration.active?.state === "activated") {
-            workerReady = true;
-            return;
-        }
-
-        const worker = (
-            registration.installing
-            || registration.waiting
-            || registration.active
-        );
-
-        if (!worker) {
-            throw new Error("Offline screen installation failed.");
-        }
-
-        await new Promise((resolve, reject) => {
-            let timeout;
-
-            const finish = error => {
-                clearTimeout(timeout);
-                worker.removeEventListener("statechange", check);
-
-                if (error) reject(error);
-                else resolve();
-            };
-
-            const check = () => {
-                if (worker.state === "activated") {
-                    finish();
-                } else if (worker.state === "redundant") {
-                    finish(new Error(
-                        "Offline installation failed. Retry online."
-                    ));
-                }
-            };
-
-            timeout = setTimeout(() => {
-                finish(new Error(
-                    "Offline installation timed out. Retry online."
-                ));
-            }, 20000);
-
-            worker.addEventListener("statechange", check);
-            check();
-        });
-
-        workerReady = true;
     }
 
     async function requireLogin() {
@@ -191,14 +109,52 @@
         snapshot = null;
         download.disabled = true;
         login.hidden = false;
-        await store.lock();
-        renderSnapshot();
+
+        await render();
         status.textContent = "Log in to access your saved offline data.";
+        await store.lock();
+    }
+
+    async function prepareWorker() {
+        if (!window.isSecureContext || !("serviceWorker" in navigator)) {
+            throw new Error("Offline support requires HTTPS or localhost.");
+        }
+
+        const existing = await navigator.serviceWorker.getRegistration("/");
+
+        if (existing?.active) {
+            existing.update().catch(console.warn);
+            return;
+        }
+
+        let timer;
+
+        try {
+            await Promise.race([
+                (async () => {
+                    await navigator.serviceWorker.register(
+                        page.dataset.workerUrl,
+                        { scope: "/", updateViaCache: "none" },
+                    );
+                    await navigator.serviceWorker.ready;
+                })(),
+                new Promise((resolve, reject) => {
+                    timer = setTimeout(
+                        () => reject(new Error(
+                            "Offline support installation timed out.",
+                        )),
+                        20000,
+                    );
+                }),
+            ]);
+        } finally {
+            clearTimeout(timer);
+        }
     }
 
     download.addEventListener("click", async () => {
         download.disabled = true;
-        status.textContent = "Downloading…";
+        status.textContent = "Refreshing saved library…";
 
         try {
             const data = await fetchJSON(page.dataset.snapshotUrl);
@@ -208,12 +164,13 @@
             }
 
             await store.saveSnapshot(data);
-
             if (locked) return;
 
             snapshot = data;
-            renderSnapshot();
-            status.textContent = "Download saved on this device.";
+            await render();
+
+            status.textContent =
+                "Library saved. Open a workout online to prepare its pages.";
         } catch (error) {
             if (error.loginRequired) {
                 await requireLogin();
@@ -221,9 +178,9 @@
             }
 
             status.textContent =
-                `${error.message} Any previous download has been kept.`;
+                `${error.message} Previous saved data has been kept.`;
         } finally {
-            download.disabled = locked || !accountId || !workerReady;
+            download.disabled = locked || !accountId;
         }
     });
 
@@ -231,47 +188,47 @@
 
     navigator.serviceWorker?.addEventListener("message", event => {
         if (event.data?.type === "offline-account-locked") {
-            requireLogin().catch(() => {
-                location.reload();
-            });
+            requireLogin().catch(console.error);
         }
     });
 
     async function initialise() {
+        snapshot = await store.getActiveSnapshot();
+        await render();
+
+        status.textContent = snapshot
+            ? "Saved data is available. Checking the connection…"
+            : "Checking your account…";
+
         try {
             const session = await fetchJSON(page.dataset.sessionUrl);
+            if (locked) return;
 
             accountId = session.account.id;
             await store.activateAccount(accountId);
             snapshot = await store.getSnapshot(accountId);
-            renderSnapshot();
+            await render();
+            await prepareWorker();
 
-            await registerWorker();
+            if (locked) return;
 
-            status.textContent = snapshot
-                ? "Saved data is available. Download again to refresh it."
-                : "Ready to download your workout data.";
             download.disabled = false;
+            status.textContent =
+                "Connected. Open a workout to prepare its offline pages.";
         } catch (error) {
             if (error.loginRequired) {
                 await requireLogin();
                 return;
             }
 
-            snapshot = await store.getActiveSnapshot();
-            renderSnapshot();
-
-            console.error("Offline preparation failed:", error);
-
             status.textContent = snapshot
-                ? `${error.message} Showing the saved download.`
+                ? "Showing saved data. Prepared workouts can open offline."
                 : error.message;
         }
     }
 
-    initialise().catch(() => {
-        status.textContent =
-            "Device storage is unavailable. Offline preparation could not finish.";
+    initialise().catch(error => {
+        status.textContent = `Device storage is unavailable. ${error.message}`;
         download.disabled = true;
     });
 })();
